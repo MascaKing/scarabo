@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Scarabò – disegna e colora</title>
-<meta name="description" content="Colora oltre 100 disegni, trasforma le tue foto in disegni in bianco e nero e disegna con dito o Apple Pencil.">
+<meta name="description" content="Colora oltre 200 disegni, trasforma le tue foto in disegni in bianco e nero e disegna con dito o Apple Pencil.">
 <meta name="theme-color" content="#7A4DF3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,6 +23,7 @@
   <button data-go="home"><svg viewBox="0 0 24 24"><path d="M4 20l1.5-5L16 4.500l3.500 3.500L9 18.500z"/><path d="M14 6.500l3.500 3.500"/></svg>Disegni</button>
   <button data-go="learn"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.500V17c3 3 9 3 12 0v-5.500M22 9v6"/></svg>Allenati</button>
   <button data-go="mine"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle cx="15.500" cy="8.500" r="1.500"/></svg>I miei</button>
+  <button data-go="bag"><svg viewBox="0 0 24 24"><path d="M5 9h14l1 12H4z"/><path d="M8 9V7a4 4 0 0 1 8 0v2M9 14h6"/></svg>Inventario</button>
   <button data-go="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.500"/><path d="M4 21c0-9 16-9 16 0"/></svg>Profilo</button>
 </nav>
 
@@ -47,7 +48,8 @@
     </div>
   </div>
   <div class="ed-tools" id="tools" role="toolbar" aria-label="Strumenti"></div>
-  <div class="ed-stage" id="stage"><div id="paper"></div><div id="cursor" hidden></div></div>
+  <div class="ed-stage" id="stage"><div id="paper"></div><div id="cursor" hidden></div><img id="sprite" alt="" hidden></div>
+  <div class="help"><div id="bubble" role="status" hidden></div><button id="helper" data-act="helper" aria-label="Chiedi un consiglio"><img alt=""></button></div>
   <footer class="ed-bottom">
     <div class="ed-opts">
       <label>Grandezza<input type="range" id="size" min="0" max="100"></label>
@@ -69,8 +71,13 @@
   <div class="ph-stage"><img id="ppImg" alt="Passo da copiare sul foglio"></div>
   <div class="pp-ctl">
     <p id="ppText" aria-live="polite"></p>
-    <div class="pp-btns"><button class="btn alt" data-act="pp-prev" id="ppPrev">Indietro</button><button class="btn" data-act="pp-next" id="ppNext">Avanti</button></div>
+    <div class="pp-btns"><button class="btn alt" data-act="pp-prev" id="ppPrev">Indietro</button><button class="btn alt" data-act="pp-skip" id="ppSkip" hidden>Salta</button><button class="btn" data-act="pp-next" id="ppNext">Avanti</button></div>
   </div>
+</section>
+
+<section id="vote" hidden aria-label="Il voto del tuo disegno">
+  <header class="ed-top"><button class="ib" data-act="pp-close" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="ed-title"><span id="voteTitle"></span></div></header>
+  <div id="voteBody"></div>
 </section>
 
 <section id="photo" hidden aria-label="Da foto a disegno">
@@ -90,10 +97,13 @@
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 <input type="file" id="filePhoto" accept="image/*" hidden>
+<input type="file" id="fileCheck" accept="image/*" hidden>
 <input type="file" id="fileAvatar" accept="image/*" hidden>
 <input type="file" id="fileBackup" accept="application/json,.json" hidden>
 <script src="templates.js"></script>
 <script src="lessons.js"></script>
+<script src="check.js"></script>
+<script src="game.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

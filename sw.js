@@ -1,6 +1,6 @@
 // Prima la rete (così gli aggiornamenti arrivano subito), poi la copia locale: l'app funziona anche offline.
-const CACHE = 'scarabo-v1';
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'style.css', 'app.js', 'templates.js', 'lessons.js', 'icon.svg', 'manifest.webmanifest'])).then(() => self.skipWaiting())));
+const CACHE = 'scarabo-v2';
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'style.css', 'app.js', 'templates.js', 'lessons.js', 'check.js', 'game.js', 'icon.svg', 'manifest.webmanifest'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('scarabo-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith('http')) return;

@@ -2,9 +2,12 @@
 
 App web per disegnare e colorare, pensata per iPad, telefono e computer.
 
-- 215 disegni da colorare in 13 categorie e 3 livelli, anche complessi con ombre e sfumature, più il foglio bianco
+- 223 disegni da colorare in 14 categorie e 3 livelli, anche complessi con ombre e sfumature, più il foglio bianco
 - Le tue foto diventano disegni in bianco e nero da colorare
 - Sezione “Allenati”: 45 lezioni passo per passo (facili, medie, difficili), da fare nell'app o su un foglio vero
+- Voto con la foto: fotografi il foglio e l'app confronta linee, proporzioni e sfumature con il modello, poi dice dove migliorare (tutto sul dispositivo)
+- Streak dei giorni in cui disegni, avventura del giorno e premi: skin per la matita, foto profilo e disegni esclusivi
+- Inventario per personalizzare la matita che ti accompagna mentre disegni
 - Penna, matita, pennarello, spray, arcobaleno, secchiello, timbri, gomma e contagocce
 - Apple Pencil con pressione e inclinazione; il palmo appoggiato viene ignorato
 - Salvataggio automatico dei disegni in corso e finiti

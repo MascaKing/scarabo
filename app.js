@@ -4,7 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const toBlob = (c, t = 'image/png', q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), t, q));
-const CATS = { Animali: '#FFB454', Mare: '#6CCBFF', Fantasia: '#D3A4FF', Natura: '#86DB8C', Cibo: '#FF9CB4', Veicoli: '#FFDA4A', Spazio: '#9AA8FF', Feste: '#FF8F80', Mandala: '#5FDCC4', 'Casa e giochi': '#F3B08C', Personaggi: '#FFA6D5', 'Sport e musica': '#8CD3A0', Dinosauri: '#B6D94C' };
+const CATS = { Animali: '#FFB454', Mare: '#6CCBFF', Fantasia: '#D3A4FF', Natura: '#86DB8C', Cibo: '#FF9CB4', Veicoli: '#FFDA4A', Spazio: '#9AA8FF', Feste: '#FF8F80', Mandala: '#5FDCC4', 'Casa e giochi': '#F3B08C', Personaggi: '#FFA6D5', 'Sport e musica': '#8CD3A0', Dinosauri: '#B6D94C', Esclusivi: '#FFC928' };
 const LEVELS = ['Facile', 'Medio', 'Difficile'], LV = { Facile: 'Facili', Medio: 'Medi', Difficile: 'Difficili' };
 const lessonById = Object.fromEntries(LESSONS.map(l => [l.id, l]));
 const byId = Object.fromEntries(TEMPLATES.map(t => [t.id, t]));
@@ -37,9 +37,9 @@ let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 
 // finestra di dialogo: restituisce il valore del pulsante premuto (o il testo scritto)
-function ask({ title, text = '', input, buttons }) {
+function ask({ title, text = '', html = '', input, buttons }) {
   const d = $('#dlg');
-  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}${input !== undefined ? `<input id="dlgIn" maxlength="40" aria-label="${esc(title)}" value="${esc(input)}">` : ''}<div class="list">${buttons.map(b => `<button class="btn ${b[2] || ''}" value="${b[0]}">${esc(b[1])}</button>`).join('')}</div></form>`;
+  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${html}${text ? `<p>${esc(text)}</p>` : ''}${input !== undefined ? `<input id="dlgIn" maxlength="40" aria-label="${esc(title)}" value="${esc(input)}">` : ''}<div class="list">${buttons.map(b => `<button class="btn ${b[2] || ''}" value="${b[0]}">${esc(b[1])}</button>`).join('')}</div></form>`;
   d.returnValue = '';
   d.showModal();
   return new Promise(ok => d.addEventListener('close', () => ok(input !== undefined && d.returnValue === 'ok' ? $('#dlgIn').value.trim() : d.returnValue), { once: true }));
@@ -52,8 +52,8 @@ const drawCard = d => `<div class="wrap"><button class="card" data-open="${esc(d
 
 function gridHTML() {
   const q = query.toLowerCase().trim();
-  const l = TEMPLATES.filter(t => (q || cat === 'Tutti' || t.cat === cat) && (!lvl || t.level === lvl) && (!q || (t.name + ' ' + t.cat).toLowerCase().includes(q)));
-  return l.length ? l.map(t => `<button class="card" data-tpl="${t.id}" style="--c:${CATS[t.cat]}"><img src="${tplSrc(t)}" alt="" loading="lazy" decoding="async"><span>${esc(t.name)}</span></button>`).join('') : '<p>Nessun disegno trovato. Prova con un altro livello o un’altra categoria.</p>';
+  const l = TEMPLATES.filter(t => (cat === t.cat && !q || (q || cat === 'Tutti') && unlocked(t)) && (!lvl || t.level === lvl) && (!q || (t.name + ' ' + t.cat).toLowerCase().includes(q)));
+  return l.length ? l.map(t => `<button class="card${unlocked(t) ? '' : ' lock'}" data-tpl="${t.id}" style="--c:${CATS[t.cat]}"><img src="${tplSrc(t)}" alt="" loading="lazy" decoding="async"><span>${esc(t.name)}</span>${unlocked(t) ? '' : `<small>Streak ${giorni(t.day)}</small>`}</button>`).join('') : '<p>Nessun disegno trovato. Prova con un altro livello o un’altra categoria.</p>';
 }
 function render() {
   document.documentElement.style.setProperty('--p', profile.theme);
@@ -63,6 +63,7 @@ function render() {
   if (page === 'home') {
     const cr = ['#FF5A4E', '#FF9A3D', '#FFC928', '#22C08A', '#2FA8F5', '#B58CFF', '#FF6FB5', '#FFFFFF', '#8CE05F', '#FF7B54', '#4FD8E8', '#FFE27A'];
     v.innerHTML = `<header class="hero"><div class="hero-top"><button class="avatar" data-go="me" aria-label="Apri il profilo">${avatarHTML()}</button><div><h1>Ciao${profile.name ? ' ' + esc(profile.name) : ''}!</h1><p>${esc(profile.motto || 'Cosa coloriamo oggi?')}</p></div></div><div class="crayons" aria-hidden="true">${[...cr, ...cr].map((c, i) => `<i style="--c:${c};--h:${[72, 92, 60, 84, 100, 66, 88, 74, 96, 62, 86, 70, 90][i % 13]}px"></i>`).join('')}</div></header>
+    ${todayHTML()}
     <div class="starts"><button class="start a" data-act="blank"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M12 10v7M8.500 13.500h7"/></svg><span>Foglio bianco<small>Disegna quello che vuoi</small></span></button><button class="start b" data-act="photo"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.500" r="3.500"/></svg><span>Da una foto<small>Diventa un disegno in bianco e nero</small></span></button></div>
     ${prog.length ? `<div class="row"><h2>Continua a colorare</h2><button class="link" data-go="mine">Vedi tutti</button></div><div class="strip">${prog.slice(0, 8).map(drawCard).join('')}</div>` : ''}
     <div class="row"><h2>${TEMPLATES.length} disegni da colorare</h2></div>
@@ -71,22 +72,106 @@ function render() {
     <div class="chips lvl">${['', ...LEVELS].map(c => `<button data-lvl="${c}" aria-pressed="${c === lvl}">${LV[c] || 'Ogni livello'}</button>`).join('')}</div>
     <div class="grid" id="grid">${gridHTML()}</div>`;
   } else if (page === 'learn') {
-    v.innerHTML = `<div class="row"><h1>Allenati a disegnare</h1></div><p>Scegli un disegno: ti dico cosa fare sul foglio, un passo alla volta. Puoi disegnare qui o su un foglio vero.</p>${LEVELS.map(k => `<div class="row"><h2>${{ Facile: 'Facili', Medio: 'Medie', Difficile: 'Difficili, con ombre e sfumature' }[k]}</h2></div><div class="grid">${LESSONS.filter(l => l.level === k).map(l => `<button class="card" data-lesson="${l.id}" style="--c:${l.color}"><img src="${lessonSVG(l, l.steps.length)}" alt="" loading="lazy"><span>${l.name}</span><span class="lv">${l.steps.length} passi</span></button>`).join('')}</div>`).join('')}`;
+    v.innerHTML = `<div class="row"><h1>Allenati a disegnare</h1></div><p>Scegli un disegno: ti dico cosa fare sul foglio, un passo alla volta. Puoi disegnare qui o su un foglio vero.</p>${LEVELS.map(k => `<div class="row"><h2>${{ Facile: 'Facili', Medio: 'Medie', Difficile: 'Difficili, con ombre e sfumature' }[k]}</h2></div><div class="grid">${LESSONS.filter(l => l.level === k).map(l => `<button class="card" data-lesson="${l.id}" style="--c:${l.color}"><img src="${lessonSVG(l, l.steps.length)}" alt="" loading="lazy"><span>${l.name}</span><span class="lv">${l.steps.length} passi${game.votes[l.id] ? `, record ${game.votes[l.id]}%` : ''}</span></button>`).join('')}</div>`).join('')}`;
   } else if (page === 'mine') {
     const l = mineTab === 'done' ? done : prog;
     v.innerHTML = `<div class="row"><h1>I miei disegni</h1></div><div class="seg"><button data-mine="progress" aria-pressed="${mineTab === 'progress'}">In corso (${prog.length})</button><button data-mine="done" aria-pressed="${mineTab === 'done'}">Finiti (${done.length})</button></div><br>
     ${l.length ? `<div class="grid">${l.map(drawCard).join('')}</div>` : `<div class="empty"><h2>${mineTab === 'done' ? 'Ancora nessun capolavoro' : 'Niente in corso'}</h2><p>${mineTab === 'done' ? 'Quando premi “Finito!” il disegno arriva qui.' : 'Quello che inizi si salva da solo e lo ritrovi qui.'}</p><button class="btn" data-go="home">Scegli un disegno</button></div>`}`;
+  } else if (page === 'bag') {
+    v.innerHTML = bagHTML();
   } else {
     v.innerHTML = `<div class="row"><h1>Il tuo profilo</h1></div>
     <div class="panel"><div class="me-top"><div class="avatar">${avatarHTML()}</div><div class="acts"><button class="btn" data-act="avatar">Carica una foto</button>${drawings.length ? '<button class="btn alt" data-act="avatar-draw">Usa un mio disegno</button>' : ''}</div></div>
     <div class="stats"><div style="background:var(--mint)"><b>${done.length}</b>finiti</div><div style="background:var(--sun)"><b>${prog.length}</b>in corso</div><div style="background:var(--pink)"><b>${drawings.filter(d => d.kind === 'photo').length}</b>da foto</div></div></div>
     <div class="panel"><label class="field">Nome<input id="pName" maxlength="24" autocomplete="off" value="${esc(profile.name)}" placeholder="Come ti chiami?"></label><label class="field">Il tuo motto<input id="pMotto" maxlength="60" autocomplete="off" value="${esc(profile.motto)}" placeholder="Cosa coloriamo oggi?"></label></div>
-    <div class="panel"><h2>Oppure scegli un personaggio</h2><div class="emo">${EMOJI.map(e => `<button data-emo="${e}" aria-label="Usa ${e} come profilo">${e}</button>`).join('')}</div></div>
+    <div class="panel"><h2>Oppure scegli un personaggio</h2><div class="emo">${EMOJI.map(e => `<button data-emo="${e}" aria-label="Usa ${e} come profilo">${e}</button>`).join('')}</div><p></p><div class="acts"><button class="btn alt" data-act="bag-pics">Foto profilo speciali</button></div></div>
     <div class="panel"><h2>Colore dell’app</h2><div class="themes">${THEMES.map((c, i) => `<button data-theme="${c}" style="--c:${c}" aria-label="Colore ${i + 1}" aria-pressed="${c === profile.theme}"></button>`).join('')}</div></div>
     <div class="panel"><h2>Copia di sicurezza</h2><p>Foto e disegni restano solo su questo dispositivo: nessuno li vede. Salva una copia per non perderli o per spostarli su un altro dispositivo.</p><div class="acts"><button class="btn" data-act="backup">Salva una copia</button><button class="btn alt" data-act="restore">Ripristina una copia</button></div></div>`;
   }
 }
 async function setProfile(o) { Object.assign(profile, o); try { await db('meta', 'put', profile); } catch { toast('Non riesco a salvare il profilo'); } }
+
+
+/* ---------- streak, premi, avventure, personaggio ---------- */
+let game = { id: 'gioco', days: [], best: 0, adv: 0, advDay: '', seen: [], votes: {}, pen: true, help: true, buddy: { name: 'Matì', skin: 'sole', hat: 'basco', eyes: 'no', acc: 'no', bg: 'prato' } }, bagTab = 'skin', newDay = false, advWon = '';
+const saveGame = () => db('meta', 'put', game).catch(() => toast('Non riesco a salvare i premi'));
+const unlocked = i => (!i.day || game.best >= i.day) && (!i.adv || game.adv >= i.adv);
+const howTo = i => i.day ? `Streak ${i.day} ${i.day > 1 ? 'giorni' : 'giorno'}` : `Avventura ${i.adv}`;
+const giorni = n => n === 1 ? '1 giorno' : n + ' giorni';
+const adventure = () => ADVENTURES[dayNum(dayKey()) % ADVENTURES.length];
+const advOpen = () => game.advDay !== dayKey();
+function markDay() {
+  const k = dayKey(); if (game.days.includes(k)) return;
+  game.days.push(k); game.best = Math.max(game.best, longest(game.days)); newDay = true; saveGame();
+}
+function advCheck(rec) { if (advOpen() && adventure().ok(rec)) { game.adv++; game.advDay = dayKey(); advWon = adventure().title; saveGame(); } }
+const prizeSrc = i => i.slot === 'pic' ? i.src : i.slot === 'tpl' ? tplSrc(byId[i.id]) : i.slot === 'bg' ? sceneSrc(i.id) : buddySrc({ ...game.buddy, [i.slot]: i.id });
+function equip(i) {
+  if (i.slot === 'pic') setProfile({ avatar: i.src }); else if (i.slot !== 'tpl') { game.buddy[i.slot] = i.id; saveGame(); }
+}
+let rewarding = false;
+async function checkRewards() { // quando torni alle pagine: niente finestre mentre disegni
+  if (rewarding || doc || paper || !$('#photo').hidden || $('#dlg').open) return;
+  rewarding = true;
+  try {
+    const key = i => i.slot + ':' + i.id, fresh = [...PRIZES, ...ITEMS.filter(i => i.adv)].filter(i => unlocked(i) && !game.seen.includes(key(i)));
+    if (newDay) { newDay = false; toast(`🔥 Streak: ${giorni(streakOf(game.days))}!`); }
+    const won = advWon; advWon = '';
+    if (won && !fresh.some(i => i.adv)) toast(`Avventura completata: ${won}`);
+    game.seen.push(...fresh.map(key)); if (fresh.length) { saveGame(); party(); }
+    if (fresh.length > 3) { await ask({ title: `Hai sbloccato ${fresh.length} premi!`, html: `<div class="prize many">${fresh.slice(0, 9).map(i => `<img src="${prizeSrc(i)}" alt="">`).join('')}</div>`, text: 'Hai già disegnato tanto: li trovi tutti nell’Inventario.', buttons: [['', 'Che bello!']] }); }
+    else for (const i of fresh) {
+      const a = await ask({ title: i.adv ? 'Avventura completata!' : `Streak di ${giorni(i.day)}!`, html: `<div class="prize"><img src="${prizeSrc(i)}" alt=""></div>`, text: `${KIND[i.slot]}: ${i.name}`, buttons: [['use', i.slot === 'tpl' ? 'Coloralo subito' : 'Usalo subito'], ['', 'Più tardi', 'alt']] });
+      if (a === 'use') { if (i.slot === 'tpl') { rewarding = false; openTpl(byId[i.id]); return; } equip(i); }
+    }
+    if (fresh.length) render();
+  } finally { rewarding = false; }
+}
+const later = () => setTimeout(checkRewards, 350);
+function weekHTML() {
+  const t = dayNum(dayKey()), s = new Set(game.days.map(dayNum));
+  return Array.from({ length: 7 }, (_, i) => { const n = t - 6 + i, w = new Date(n * 864e5).getUTCDay(); return `<i class="${s.has(n) ? 'on' : ''}${n === t ? ' now' : ''}"><b>${s.has(n) ? '🔥' : ''}</b>${'DLMMGVS'[w]}</i>`; }).join('');
+}
+function todayHTML() {
+  const n = streakOf(game.days), done = game.days.includes(dayKey()), next = PRIZES.find(i => !unlocked(i)), a = adventure(), open = advOpen();
+  return `<div class="today"><button class="t-streak" data-go="bag"><div class="t-n"><span>🔥</span><b>${n}</b><div><strong>${n === 1 ? 'giorno di fila' : 'giorni di fila'}</strong><small>${done ? 'Oggi hai già disegnato, bravissimo!' : n ? 'Disegna oggi per non perderla' : 'Disegna oggi per accenderla'}</small></div></div><div class="week" aria-hidden="true">${weekHTML()}</div>${next ? `<small>Prossimo premio a ${giorni(next.day)}: ${esc(next.name)}</small>` : '<small>Hai vinto tutti i premi!</small>'}</button>
+  <div class="t-adv" style="background-image:url('${sceneSrc(game.buddy.bg)}')"><img src="${buddySrc(game.buddy, open ? 'ok' : 'wow')}" alt=""><div><small>Avventura di oggi</small><h2>${a.title}</h2><p>${open ? `${esc(game.buddy.name)} ${a.text}` : `Missione compiuta! ${esc(game.buddy.name)} ti aspetta domani con una nuova avventura.`}</p>${open ? '<button class="btn" data-act="adv-go">Aiutalo</button>' : ''}</div></div></div>`;
+}
+function bagHTML() {
+  const b = game.buddy, tabs = { ...SLOTS, pic: 'Foto profilo', tpl: 'Disegni' };
+  const list = bagTab === 'pic' ? [{ slot: 'pic', id: 'io', name: 'Il mio personaggio' }, ...PICS] : bagTab === 'tpl' ? PRIZES.filter(i => i.slot === 'tpl') : ITEMS.filter(i => i.slot === bagTab);
+  const on = i => i.slot === 'pic' ? profile.avatar === i.src : i.slot !== 'tpl' && b[i.slot] === i.id;
+  return `<div class="row"><h1>Inventario</h1></div>
+  <div class="bag"><div class="scene" style="background-image:url('${sceneSrc(b.bg)}')"><img src="${buddySrc(b)}" alt="Il tuo personaggio"><label><span>Nome</span><input id="bName" maxlength="14" autocomplete="off" value="${esc(b.name)}"></label></div>
+  <div class="bag-r"><div class="chips">${Object.entries(tabs).map(([k, n]) => `<button data-bag="${k}" aria-pressed="${k === bagTab}" style="--c:var(--sun)">${n}</button>`).join('')}</div>
+  <div class="items">${list.map(i => { const ok = unlocked(i); return `<button data-item="${i.slot}:${i.id}" class="${ok ? '' : 'lock'}" aria-pressed="${on(i)}"${ok ? '' : ' aria-label="' + esc(i.name) + ', bloccato: ' + howTo(i) + '"'}><img src="${i.id === 'io' ? picSrc() : prizeSrc(i)}" alt="" loading="lazy"><span>${esc(i.name)}</span>${ok ? '' : `<small>${howTo(i)}</small>`}</button>`; }).join('')}</div></div></div>
+  <div class="panel"><h2>Premi della streak</h2><p>Il tuo record è ${giorni(game.best)}. I premi vinti restano tuoi anche se salti un giorno.</p><div class="road">${PRIZES.map(i => `<div class="${unlocked(i) ? 'on' : ''}"><img src="${prizeSrc(i)}" alt="" loading="lazy"><b>${unlocked(i) ? 'Vinto' : giorni(i.day)}</b><span>${esc(i.name)}</span></div>`).join('')}</div></div>
+  <div class="panel"><h2>Avventure completate: ${game.adv}</h2><p>Ogni giorno ce n’è una nuova. Ogni avventura sblocca un pezzo per il tuo personaggio${game.adv < 19 ? `: il prossimo è “${esc(ITEMS.find(i => i.adv === game.adv + 1).name)}”` : ', e li hai già tutti'}.</p></div>
+  <div class="panel"><h2>Mentre disegni</h2><div class="acts"><button class="tog" data-act="g-pen" aria-pressed="${game.pen}">Matita che segue il tratto</button><button class="tog" data-act="g-help" aria-pressed="${game.help}">${esc(b.name)} ti dà consigli</button></div></div>`;
+}
+const picSrc = () => svgSrc(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="360" height="360"><svg viewBox="100 40 200 200" width="200" height="200" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke-linecap="round">${itemOf('bg', game.buddy.bg).svg}</g></svg><svg viewBox="0 -14 200 250" x="14" y="16" width="172" height="215">${buddySVG(game.buddy).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></svg>`);
+function openTpl(t) {
+  if (!unlocked(t)) { toast(`Si sblocca con una streak di ${giorni(t.day)}`); return; }
+  openEditor(newRec({ title: t.name, tpl: t.id, kind: 'tpl', w: 1400, h: 1400 }));
+}
+/* l'aiutante sul tavolo da disegno e la matita che segue il tratto */
+let tipT, tipN = Math.random() * 10 | 0;
+function bubble(html, ms = 7000) { const b = $('#bubble'); b.innerHTML = html; b.hidden = false; clearTimeout(tipT); tipT = setTimeout(() => { b.hidden = true; }, ms); }
+function drawHelper() {
+  $('#helper').hidden = !game.help; $('#bubble').hidden = true; $('#sprite').hidden = true;
+  $('#helper img').src = buddySrc(game.buddy); $('#sprite').src = buddySrc(game.buddy);
+  if (game.help && doc.rec.status !== 'done' && advOpen() && adventure().ok(doc.rec)) bubble(`Questo disegno vale per “${adventure().title}”: finiscilo e mi salvi!`, 6000);
+}
+function tip() {
+  tipN++;
+  if (tipN % 3 === 0) { const c = COLORS[4 + Math.random() * (COLORS.length - 4) | 0]; bubble(`Che ne dici di questo colore? <button data-color="${c}" style="--c:${c}" aria-label="Usa il colore ${c}"></button>`); }
+  else bubble(TIPS[tipN % TIPS.length]);
+}
+const SPRITE = ['pen', 'pencil', 'marker', 'rainbow', 'air'];
+function sprite(e) {
+  const s = $('#sprite'), on = game.pen && SPRITE.includes(prefs.tool) && (e.pointerType === 'mouse' || (st && st.id === e.pointerId));
+  s.hidden = !on; if (on) { const p = pos(e); s.style.transform = `translate(${p.x - 42}px,${p.y - 101}px) rotate(34deg)`; }
+}
 
 /* ---------- editor ---------- */
 const TOOLS = {
@@ -143,15 +228,80 @@ function drawPaper() {
   const { l, n } = paper, end = n >= l.steps.length;
   $('#ppTitle').textContent = l.name; $('#ppNum').textContent = end ? 'Finito!' : `Passo ${n + 1} di ${l.steps.length}`;
   $('#ppImg').src = lessonSVG(l, n); $('#ppBar').style.width = n / l.steps.length * 100 + '%';
-  $('#ppText').textContent = end ? 'Bravissimo lavoro! Se vuoi, fotografa il tuo disegno e coloralo nell’app.' : l.steps[n][0];
+  $('#ppText').textContent = end ? 'Bravissimo lavoro! Fai una foto al foglio: ti do un voto e ti dico dove migliorare. La foto resta sul tuo dispositivo.' : l.steps[n][0];
+  $('#ppSkip').hidden = !end;
   $('#ppPrev').disabled = !n; $('#ppPrev').style.opacity = n ? 1 : .4;
-  $('#ppNext').textContent = end ? 'Fotografa' : n === l.steps.length - 1 ? 'Ho finito' : 'Avanti';
+  $('#ppNext').textContent = end ? 'Fai la foto' : n === l.steps.length - 1 ? 'Ho finito' : 'Avanti';
 }
 async function openPaper(l) {
   paper = { l, n: 0 }; $('#onpaper').hidden = false; document.body.style.overflow = 'hidden'; history.pushState({ ed: 1 }, ''); drawPaper();
   try { wake = await navigator.wakeLock.request('screen'); if (!paper) wake.release(); } catch {} // lo schermo resta acceso mentre disegni
 }
-function closePaper() { paper = null; window.speechSynthesis?.cancel(); wake?.release?.().catch(() => {}); wake = null; $('#onpaper').hidden = true; document.body.style.overflow = ''; }
+function closePaper() { if (paper.done) { const y = scrollY; render(); scrollTo(0, y); } paper = null; later(); $('#vote').hidden = true; $('#voteBody').innerHTML = ''; window.speechSynthesis?.cancel(); wake?.release?.().catch(() => {}); wake = null; $('#onpaper').hidden = true; document.body.style.overflow = ''; }
+/* ---------- voto con la foto ---------- */
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function lessonDone() { if (paper && !paper.done) { paper.done = true; markDay(); advCheck({ kind: 'lesson' }); } }
+const cm = (dx, dy) => [Math.abs(dx) > 8 && (dx > 0 ? 'a destra' : 'a sinistra'), Math.abs(dy) > 8 && (dy > 0 ? 'in basso' : 'in alto')].filter(Boolean).join(' e ');
+function voteNotes(r, l) { // [peso, passo, titolo, consiglio]
+  const n = [];
+  for (const s of r.steps) {
+    const p = `Passo ${s.k + 1}`;
+    if (s.kind === 'manca') n.push([3 - s.b, s.k, `${p}: non lo trovo`, 'Nella foto questa parte manca o è molto diversa dal modello. Riguarda il passo e riprovala.']);
+    if (s.kind === 'spostato') { const d = Math.hypot(s.dx, s.dy); n.push([1.6 - s.a, s.k, `${p}: fuori posto`, `È ${d > 26 ? 'parecchio' : 'un po’'} troppo ${cm(s.dx, s.dy)}. Prima di ripassarlo, segna un puntino dove deve iniziare.`]); }
+    if (s.kind === 'forma') n.push([1.5 - s.a, s.k, `${p}: forma da sistemare`, 'C’è, ma la linea non segue bene il modello. Rifalla piano, guardando dove curva.']);
+  }
+  const SH = { senza: [1.9, 'manca la sfumatura', 'Qui il foglio è ancora chiaro. Usa la matita inclinata e passa più volte, leggero.'], chiara: [1.2, 'sfumatura troppo chiara', 'L’ombra c’è ma si vede poco. Ripassa ancora, partendo dal punto più scuro.'], scura: [1.1, 'sfumatura troppo scura', 'Alleggerisci la mano e sfuma il bordo con un dito.'] };
+  for (const k in SH) { const l = r.shades.filter(s => s.kind === k).map(s => s.k + 1); if (l.length) n.push([SH[k][0], l[0] - 1, `Pass${l.length > 1 ? 'i' : 'o'} ${l.join(', ')}: ${SH[k][1]}`, SH[k][2]]); }
+  for (const s of r.shades) {
+    if (s.kind === 'posto') n.push([1.3, null, 'Ombre nel posto sbagliato', 'Hai sfumato, ma non dove serve. Nel modello guarda da che parte arriva la luce: l’ombra va dal lato opposto.']);
+    if (s.kind === 'sporco') n.push([.9, null, 'Grigio anche dove deve restare bianco', 'Lascia pulite le zone in luce: è il contrasto che dà volume.']);
+  }
+  if (Math.abs(r.aspect) > .13) n.push([1.25, null, r.aspect > 0 ? 'Un po’ troppo largo' : 'Un po’ troppo alto', 'Le proporzioni sono stirate. Se il disegno ti sembra giusto, scatta la foto più dritta dall’alto.']);
+  if (r.extra > .16) n.push([1, null, 'Linee in più', 'Ci sono segni che nel modello non ci sono. Cancella le prove con la gomma.']);
+  return n.sort((a, b) => b[0] - a[0]);
+}
+const voteWord = t => t >= 92 ? 'Spettacolare!' : t >= 80 ? 'Bravissimo lavoro!' : t >= 65 ? 'Molto bene!' : t >= 45 ? 'Ci sei quasi!' : 'Buon inizio, riprova!';
+async function checkPhoto(file) {
+  const job = paper; if (!job) return;
+  const alive = () => paper === job && job.file === file;
+  job.file = file; const v = $('#voteBody');
+  let img; try { img = await blobImg(file); } catch { toast('Non riesco a leggere questa immagine'); return; }
+  if (!alive()) return;
+  $('#vote').hidden = false; $('#vote').scrollTop = 0; $('#voteTitle').textContent = job.l.name;
+  v.innerHTML = `<div class="v-scan"><div class="v-pic"><img src="${img.src}" alt="La tua foto"><i></i></div><div class="v-who"><img src="${buddySrc(game.buddy)}" alt=""><b id="vMsg" aria-live="polite">Cerco le tue linee…</b></div></div>`;
+  const say = ['Le confronto con il modello…', 'Guardo le proporzioni…', job.l.steps.some(s => s[1].includes('fill-opacity')) ? 'Controllo le sfumature…' : 'Controllo ogni passo…'];
+  const tick = setInterval(() => { const m = $('#vMsg'); if (m && say.length) m.textContent = say.shift(); }, 750);
+  let r; try { const t = wait(calm() ? 300 : 3000); await wait(60); r = await checkDrawing(img, job.l); await t; } catch (e) { console.error(e); r = { ok: false, why: 'errore' }; }
+  clearInterval(tick); if (!alive()) return;
+  if (!r.ok) {
+    const [h, p] = { vuoto: ['Non vedo il disegno', 'Le linee sono troppo chiare oppure il foglio è vuoto. Ripassale un po’ e scatta con più luce.'], diverso: ['Non lo riconosco', `Mi aspettavo “${job.l.name}”, ma la foto è troppo diversa. Inquadra solo il foglio, dritto dall’alto e senza ombre.`], errore: ['Qualcosa è andato storto', 'Non sono riuscito ad analizzare la foto. Prova a rifarla.'] }[r.why];
+    v.innerHTML = `<div class="v-top"><img class="v-buddy" src="${buddySrc(game.buddy, 'hmm')}" alt=""><h2>${h}</h2><p>${p}</p><div class="acts"><button class="btn" data-act="vote-photo">Rifai la foto</button><button class="btn alt" data-act="vote-skip">Salta</button></div></div>`;
+    return;
+  }
+  lessonDone();
+  const old = game.votes[job.l.id] || 0; if (r.total > old) { game.votes[job.l.id] = r.total; saveGame(); }
+  const notes = voteNotes(r, job.l), good = r.steps.filter(s => s.kind === 'ok' && !r.shades.some(x => x.k === s.k && x.kind !== 'ok')).map(s => s.k + 1);
+  const col = r.total >= 80 ? '#22C08A' : r.total >= 55 ? '#FFC928' : '#FF6FB5', C = 2 * Math.PI * 86;
+  v.innerHTML = `<div class="v-top">
+    <div class="v-ring" style="--c:${col}"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86"/><circle id="vArc" cx="100" cy="100" r="86" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg><b><span id="vNum">0</span><small>%</small></b></div>
+    <img class="v-buddy" src="${buddySrc(game.buddy, r.total >= 65 ? 'wow' : 'ok')}" alt="">
+    <h2 id="vWord">${voteWord(r.total)}</h2><p>${r.total > old && old ? `Nuovo record! Prima era ${old}%.` : old > r.total ? `Il tuo record è ${old}%.` : 'È il tuo primo voto in questa lezione.'}</p></div>
+    <div class="panel v-bars">${r.parts.map((p, i) => `<div><span>${p.name}</span><b>${p.v}%</b><i><u style="--w:${p.v}%;--d:${.5 + i * .25}s;--c:${p.v >= 80 ? '#22C08A' : p.v >= 55 ? '#FFC928' : '#FF6FB5'}"></u></i></div>`).join('')}</div>
+    <div class="panel v-map"><h2>Il tuo disegno sul modello</h2><div id="vMap"></div><p><span class="g"></span>qui combacia <span class="r"></span>qui da rivedere</p></div>
+    <div class="panel"><h2>${notes.length ? 'Dove migliorare' : 'Niente da correggere'}</h2>${notes.length ? `<ul class="v-notes">${notes.slice(0, 6).map(n => `<li>${n[1] == null ? `<img src="${lessonSVG(job.l, job.l.steps.length)}" alt="">` : `<img src="${lessonSVG(job.l, n[1])}" alt="">`}<div><b>${n[2]}</b><p>${n[3]}</p>${n[1] == null ? '' : `<small>${esc(job.l.steps[n[1]][0])}</small>`}</div></li>`).join('')}</ul>` : '<p>Ogni parte è al suo posto. Prova una lezione più difficile!</p>'}
+    ${good.length ? `<p class="v-good">Ben fatto: pass${good.length > 1 ? 'i' : 'o'} ${good.join(', ')}.</p>` : ''}<p>Il voto confronta linee, posizioni e ombre con il modello. È un aiuto per allenarti: se hai cambiato qualcosa apposta, va bene così!</p></div>
+    <div class="acts v-end"><button class="btn" data-act="pp-close">Fine</button><button class="btn alt" data-act="vote-photo">Rifai la foto</button><button class="btn alt" data-act="vote-color">Coloralo nell’app</button></div>`;
+  r.overlay.setAttribute('role', 'img'); r.overlay.setAttribute('aria-label', 'Il tuo disegno con sopra il modello'); $('#vMap').append(r.overlay);
+  const arc = $('#vArc'), num = $('#vNum'), T = calm() ? 1 : 2200, t0 = performance.now();
+  const step = () => {
+    if (!num.isConnected) return;
+    const k = Math.min(1, (performance.now() - t0) / T), e = 1 - (1 - k) ** 3;
+    num.textContent = Math.round(r.total * e); arc.style.strokeDashoffset = C * (1 - r.total / 100 * e);
+    if (k < 1) setTimeout(step, 16); else { $('.v-ring').classList.add('pop'); if (r.total >= 65) party(); }
+  };
+  step();
+}
 async function startLesson(l) {
   const a = await ask({ title: l.name, text: 'Dove vuoi disegnare?', buttons: [['app', 'Qui sull’app'], ['paper', 'Sul mio foglio'], ['', 'Annulla', 'alt']] });
   if (a === 'app') openEditor(newRec({ title: l.name, kind: 'lesson', lesson: l.id, step: 0, w: 1400, h: 1400 }));
@@ -202,7 +352,7 @@ async function openEditor(rec, lineCanvas) {
   p.replaceChildren(d.guide, d.paint, d.live, ...(d.lines ? [d.lines] : []));
   $('#editor').hidden = false; $('#photo').hidden = true; document.body.style.overflow = 'hidden';
   $('#tInside').hidden = !d.lines;
-  drawTools(); drawTop(); drawCoach(); state('Si salva da solo'); fit();
+  drawTools(); drawTop(); drawCoach(); state('Si salva da solo'); fit(); drawHelper();
   if (history.state?.ed !== 1) history.pushState({ ed: 1 }, '');
 }
 const newRec = o => ({ id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), status: 'progress', created: Date.now(), updated: Date.now(), tpl: null, kind: 'free', paint: null, lines: null, thumb: '', ...o });
@@ -231,7 +381,7 @@ function save() {
   });
   return saving;
 }
-function touched() { doc.dirty = true; state('Salvo…'); clearTimeout(saveT); saveT = setTimeout(save, 900); drawTop(); }
+function touched() { doc.dirty = true; markDay(); state('Salvo…'); clearTimeout(saveT); saveT = setTimeout(save, 900); drawTop(); }
 async function closeEditor() {
   if (!doc) return;
   if (st) endStroke();
@@ -239,7 +389,7 @@ async function closeEditor() {
   if (d.dirty && await ask({ title: 'Il disegno non è salvato', text: 'Se esci adesso perdi le ultime modifiche.', buttons: [['stay', 'Resta qui'], ['go', 'Esci lo stesso', 'bad']] }) !== 'go') { history.pushState({ ed: 1 }, ''); return; }
   window.speechSynthesis?.cancel(); doc = null; $('#editor').hidden = true; $('#paper').replaceChildren(); document.body.style.overflow = '';
   for (const c of [d.paint, d.live, d.base, d.lines]) if (c) c.width = c.height = 0;
-  render();
+  render(); later();
 }
 addEventListener('popstate', () => { if (paper) closePaper(); else if (!$('#photo').hidden) closePhoto(); else closeEditor(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (st) endStroke(); save(); } });
@@ -427,13 +577,14 @@ stage.addEventListener('pointerdown', e => {
     if (p.x < 0 || p.y < 0 || p.x >= doc.W || p.y >= doc.H) return;
     st = { tap: true, p, id: e.pointerId, pen: p.pen, t }; return; // agisce al rilascio, così il pizzico non colora
   }
-  startStroke(p); st.id = e.pointerId; st.pen = p.pen;
+  startStroke(p); st.id = e.pointerId; st.pen = p.pen; sprite(e); $('#bubble').hidden = true;
 });
 stage.addEventListener('pointermove', e => {
   if (!doc) return;
   const c = $('#cursor');
   if (e.pointerType === 'touch' || ['bucket', 'picker'].includes(prefs.tool)) c.hidden = true;
   else { const p = pos(e), r = Math.max(6, sizePx() * view.s * (prefs.tool === 'air' ? 2 : 1)); c.hidden = false; c.style.width = c.style.height = r + 'px'; c.style.transform = `translate(${p.x - r / 2}px,${p.y - r / 2}px)`; }
+  sprite(e);
   if (pts.has(e.pointerId)) pts.set(e.pointerId, pos(e));
   if (pinch && pts.has(e.pointerId)) {
     const o = pinch; startPinch();
@@ -448,6 +599,7 @@ stage.addEventListener('pointermove', e => {
 });
 function up(e) {
   if (!doc) return;
+  if (e.pointerType !== 'mouse') $('#sprite').hidden = true;
   pts.delete(e.pointerId);
   if (pinch) {
     if (pts.size) { const was = pinch; startPinch(); pinch.two = was.two; return; }
@@ -461,7 +613,7 @@ function up(e) {
   endStroke();
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-stage.addEventListener('pointerleave', () => { $('#cursor').hidden = true; });
+stage.addEventListener('pointerleave', () => { $('#cursor').hidden = $('#sprite').hidden = true; });
 stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(pos(e), Math.exp(-e.deltaY * .0018)); }, { passive: false });
 for (const ev of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) stage.addEventListener(ev, e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => {
@@ -535,7 +687,7 @@ async function openPhoto(file) {
   if (paper) closePaper(); else history.pushState({ ed: 1 }, '');
   $('#photo').hidden = false; document.body.style.overflow = 'hidden'; phDraw();
 }
-function closePhoto() { ph = null; $('#photo').hidden = true; document.body.style.overflow = ''; }
+function closePhoto() { ph = null; $('#photo').hidden = true; document.body.style.overflow = ''; later(); }
 async function photoOk() {
   if (!ph || ph.busy) return; ph.busy = true;
   const c = sketch(ph.img, 1500, ...phOpts()), lines = await toBlob(c);
@@ -545,12 +697,15 @@ async function photoOk() {
 }
 
 /* ---------- azioni ---------- */
+function party() {
+  const e = ['🎉', '⭐', '🌈', '🎨', '💖', '✨'];
+  for (let i = 0; i < 28; i++) { const s = document.createElement('div'); s.className = 'conf'; s.textContent = e[i % 6]; s.style.left = Math.random() * 100 + 'vw'; s.style.animationDelay = Math.random() * .7 + 's'; document.body.append(s); setTimeout(() => s.remove(), 3400); }
+}
 async function finish() {
   if (doc.rec.status === 'done') { doc.rec.status = 'progress'; doc.dirty = true; await save(); drawTop(); toast('Di nuovo in corso: continua pure!'); return; }
   doc.rec.status = 'done'; doc.dirty = true; mineTab = 'done'; page = 'mine';
-  const e = ['🎉', '⭐', '🌈', '🎨', '💖', '✨'];
-  for (let i = 0; i < 28; i++) { const s = document.createElement('div'); s.className = 'conf'; s.textContent = e[i % 6]; s.style.left = Math.random() * 100 + 'vw'; s.style.animationDelay = Math.random() * .7 + 's'; document.body.append(s); setTimeout(() => s.remove(), 3400); }
-  toast('Che capolavoro!'); history.back();
+  if (doc.undo.length || drawings.includes(doc.rec)) { markDay(); advCheck(doc.rec); }
+  party(); toast('Che capolavoro!'); history.back();
 }
 async function rename(rec) {
   const t = await ask({ title: 'Come si chiama?', input: rec.title, buttons: [['ok', 'Salva'], ['', 'Annulla', 'alt']] });
@@ -576,7 +731,7 @@ const b64 = b => b ? new Promise((ok, no) => { const r = new FileReader(); r.onl
 async function backup() {
   toast('Preparo la copia…');
   const l = []; for (const d of drawings) l.push({ ...d, paint: await b64(d.paint), lines: await b64(d.lines) });
-  share(new Blob([JSON.stringify({ app: 'scarabo', v: 1, profile, drawings: l })], { type: 'application/json' }), 'scarabo-copia.json');
+  share(new Blob([JSON.stringify({ app: 'scarabo', v: 1, profile, game, drawings: l })], { type: 'application/json' }), 'scarabo-copia.json');
 }
 async function restore(file) {
   try {
@@ -590,6 +745,14 @@ async function restore(file) {
       await db('drawings', 'put', r); drawings = drawings.filter(o => o.id !== r.id); drawings.push(r); n++;
     }
     const q = j.profile; if (q && !profile.name) await setProfile({ name: String(q.name || '').slice(0, 24), motto: String(q.motto || '').slice(0, 60), avatar: img(q.avatar) || EMOJI.includes(q.avatar) ? q.avatar : '🦊', theme: THEMES.includes(q.theme) ? q.theme : THEMES[0] });
+    const g = j.game;
+    if (g && Array.isArray(g.days)) {
+      game.days = [...new Set([...game.days, ...g.days.filter(d => /^\d{4}-\d\d-\d\d$/.test(d))])]; game.best = Math.max(game.best, longest(game.days)); game.adv = Math.max(game.adv, clamp(g.adv | 0, 0, 9999));
+      for (const k in g.votes || {}) if (lessonById[k]) game.votes[k] = Math.max(game.votes[k] || 0, clamp(g.votes[k] | 0, 0, 100));
+      if (Array.isArray(g.seen)) game.seen = [...new Set([...game.seen, ...g.seen.map(String)])];
+      if (g.buddy) { for (const k in SLOTS) { const i = itemOf(k, g.buddy[k]); if (unlocked(i)) game.buddy[k] = i.id; } game.buddy.name = String(g.buddy.name || 'Matì').slice(0, 14); }
+      await saveGame(); later();
+    }
     toast(`Disegni ripristinati: ${n}`); render();
   } catch { toast('Questo file non è una copia di Scarabò'); }
 }
@@ -601,7 +764,12 @@ const ACT = {
   close: () => history.back(), 'ph-close': () => history.back(), 'ph-ok': photoOk, undo, redo, fit, finish, menu: edMenu, rename: () => rename(doc.rec),
   'pp-close': () => history.back(), 'pp-say': say,
   'pp-prev'() { window.speechSynthesis?.cancel(); if (paper.n) { paper.n--; drawPaper(); } },
-  'pp-next'() { window.speechSynthesis?.cancel(); if (paper.n < paper.l.steps.length) { paper.n++; drawPaper(); } else openFile('#filePhoto'); },
+  'pp-next'() { window.speechSynthesis?.cancel(); if (paper.n < paper.l.steps.length) { paper.n++; drawPaper(); } else openFile('#fileCheck'); },
+  'pp-skip'() { lessonDone(); toast('Lezione completata, bravo!'); history.back(); },
+  'vote-photo': () => openFile('#fileCheck'), 'vote-skip': () => ACT['pp-skip'](), 'vote-color': () => openPhoto(paper.file),
+  helper: tip, 'bag-pics'() { page = 'bag'; bagTab = 'pic'; render(); scrollTo(0, 0); },
+  'g-pen'() { game.pen = !game.pen; saveGame(); const y = scrollY; render(); scrollTo(0, y); }, 'g-help'() { game.help = !game.help; saveGame(); const y = scrollY; render(); scrollTo(0, y); },
+  'adv-go'() { const t = adventure().to; if (t.act) return ACT[t.act](); if (t.go) { page = t.go; render(); scrollTo(0, 0); return; } cat = t.cat; query = ''; lvl = ''; render(); $('#q').scrollIntoView({ block: 'start' }); },
   'co-prev': () => goStep(-1), 'co-next': () => goStep(1), 'co-say': say,
   'co-guide'() { prefs.guide = prefs.guide === false; savePrefs(); drawCoach(); toast(prefs.guide ? 'Segui le linee tratteggiate' : 'Aiuto nascosto: prova da solo!'); },
   inside() { prefs.inside = !prefs.inside; savePrefs(); drawTools(); toast(prefs.inside ? 'Il colore resta nei bordi' : 'Colori ovunque'); },
@@ -612,7 +780,15 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.go) { page = d.go; render(); scrollTo(0, 0); }
   else if (d.act) ACT[d.act]();
-  else if (d.tpl) { const t = byId[d.tpl]; openEditor(newRec({ title: t.name, tpl: t.id, kind: 'tpl', w: 1400, h: 1400 })); }
+  else if (d.tpl) openTpl(byId[d.tpl]);
+  else if (d.bag) { bagTab = d.bag; const y = scrollY, x = b.parentNode.scrollLeft; render(); scrollTo(0, y); $('.bag .chips').scrollLeft = x; }
+  else if (d.item) {
+    const [slot, id] = d.item.split(':'), i = id === 'io' ? { slot, id, src: picSrc() } : slot === 'pic' ? PICS.find(p => p.id === id) : slot === 'tpl' ? { slot, id, day: byId[id].day } : itemOf(slot, id);
+    if (!unlocked(i)) { toast(i.day ? `Si sblocca con una streak di ${giorni(i.day)}` : `Si sblocca con ${i.adv === 1 ? 'la prima avventura' : i.adv + ' avventure'}`); return; }
+    if (slot === 'tpl') { openTpl(byId[id]); return; }
+    equip(i); if (slot === 'pic') toast('Foto profilo cambiata');
+    const y = scrollY, x = $('.bag .chips').scrollLeft; render(); scrollTo(0, y); $('.bag .chips').scrollLeft = x;
+  }
   else if (d.lesson) startLesson(lessonById[d.lesson]);
   else if ('lvl' in d) { lvl = d.lvl; document.querySelectorAll('.lvl button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#grid').innerHTML = gridHTML(); }
   else if (d.open) openEditor(drawings.find(x => x.id === d.open));
@@ -622,7 +798,7 @@ document.addEventListener('click', e => {
   else if (d.emo) { setProfile({ avatar: d.emo }); render(); scrollTo(0, 0); }
   else if (d.theme) { const y = scrollY; setProfile({ theme: d.theme }); render(); scrollTo(0, y); }
   else if (d.tool) { if (d.tool === 'picker' && prefs.tool !== 'picker') lastTool = ['bucket', 'pen', 'pencil', 'marker', 'air'].includes(prefs.tool) ? prefs.tool : 'pen'; prefs.tool = d.tool; savePrefs(); drawTools(); }
-  else if (d.color) { prefs.color = d.color; if (['eraser', 'rainbow', 'picker'].includes(prefs.tool)) prefs.tool = 'pen'; savePrefs(); const l = $('#palette').scrollLeft; drawTools(); $('#palette').scrollLeft = l; }
+  else if (d.color) { $('#bubble').hidden = true; prefs.color = d.color; if (['eraser', 'rainbow', 'picker'].includes(prefs.tool)) prefs.tool = 'pen'; savePrefs(); const l = $('#palette').scrollLeft; drawTools(); $('#palette').scrollLeft = l; }
   else if (d.stamp) { prefs.stamp = d.stamp; savePrefs(); const l = $('#palette').scrollLeft; drawTools(); $('#palette').scrollLeft = l; }
   else if (d.ph) { ph.style = d.ph; phDraw(); }
 });
@@ -634,6 +810,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'custom') { prefs.color = t.value; savePrefs(); }
   else if (t.id === 'phDetail' || t.id === 'phStrength') { clearTimeout(phT); phT = setTimeout(phDraw, 90); }
   else if (t.id === 'pName') setProfile({ name: t.value.trim() });
+  else if (t.id === 'bName') { game.buddy.name = t.value.trim() || 'Matì'; saveGame(); }
   else if (t.id === 'pMotto') setProfile({ motto: t.value.trim() });
 });
 document.addEventListener('change', async e => {
@@ -641,15 +818,20 @@ document.addEventListener('change', async e => {
   if (t.id === 'custom') drawTools();
   if (!f) return;
   if (t.id === 'filePhoto') openPhoto(f);
+  if (t.id === 'fileCheck') checkPhoto(f);
   if (t.id === 'fileBackup') restore(f);
   if (t.id === 'fileAvatar') { try { await setProfile({ avatar: await square(await blobImg(f)) }); render(); toast('Foto profilo cambiata'); } catch { toast('Non riesco a leggere questa immagine'); } }
 });
 
 (async () => {
   if (history.state?.ed) history.replaceState(null, '');
-  try { profile = { ...profile, ...(await db('meta', 'get', 'profile')) }; drawings = await db('drawings', 'getAll'); }
+  try { profile = { ...profile, ...(await db('meta', 'get', 'profile')) }; drawings = await db('drawings', 'getAll');
+    const g = await db('meta', 'get', 'gioco');
+    if (g) game = { ...game, ...g, buddy: { ...game.buddy, ...g.buddy } };
+    else { game.days = [...new Set(drawings.flatMap(d => [dayKey(d.created), dayKey(d.updated)]))]; game.best = longest(game.days); if (game.best) saveGame(); } // conta anche i giorni già disegnati
+  }
   catch (e) { console.error(e); toast('Questo browser non permette di salvare i disegni'); }
-  render();
+  render(); later();
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();
