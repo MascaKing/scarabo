@@ -77,11 +77,19 @@ input[type=range] { accent-color: var(--p); width: 100%; height: 28px; margin: 0
 #tabs svg { width: 25px; }
 #tabs [aria-current=page] { background: var(--sun); color: var(--ink); }
 
-#editor, #photo { position: fixed; inset: 0; background: var(--bg); z-index: 10; display: grid; padding-top: var(--st); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+#editor, #photo, #onpaper { position: fixed; inset: 0; background: var(--bg); z-index: 10; display: grid; padding-top: var(--st); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
 #editor { grid-template: "top top" auto "coach coach" auto "tools stage" minmax(0, 1fr) "bottom bottom" auto / auto minmax(0, 1fr); }
 #photo { grid-template-rows: auto minmax(0, 1fr) auto; }
+#onpaper { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .ed-top { grid-area: top; display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--p); color: #fff; }
-#photo .ed-top { grid-area: auto; }
+#photo .ed-top, #onpaper .ed-top { grid-area: auto; }
+#onpaper .ph-stage img { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: #fff; border-radius: 24px; }
+.pp-bar { height: 8px; background: var(--line); }
+.pp-bar i { display: block; height: 100%; background: var(--sun); transition: width .25s; }
+.pp-ctl { background: #fff; padding: 16px 18px calc(16px + var(--sb)); display: flex; align-items: center; gap: 18px; }
+.pp-ctl p { flex: 1; margin: 0; font-size: clamp(1.15rem, 2.6vw, 1.5rem); line-height: 1.25; text-wrap: balance; }
+.pp-btns { display: flex; gap: 10px; }
+.pp-btns .btn { min-height: 54px; min-width: 116px; }
 .ib { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; }
 .ib svg { width: 26px; }
 .ib:disabled { opacity: .35; }
@@ -104,6 +112,8 @@ input[type=range] { accent-color: var(--p); width: 100%; height: 28px; margin: 0
 .co-txt p { margin: 0; font-size: 1.12rem; line-height: 1.25; }
 .co-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 330px; }
 .co-btns .btn { flex: 1; min-height: 44px; }
+.chips.lvl { padding-top: 0; }
+.chips.lvl button { --c: var(--sun); border-color: var(--line); }
 .lv { font-weight: 500; font-size: .88rem; padding: 0 6px 2px !important; }
 .ed-bottom { grid-area: bottom; background: #fff; padding: 8px 12px calc(8px + var(--sb)); }
 .ed-opts { display: flex; gap: 14px; align-items: center; }
@@ -144,6 +154,8 @@ dialog .list { display: grid; gap: 8px; }
   .ed-opts label { flex: 1 1 40%; flex-direction: column; align-items: stretch; gap: 0; }
   .tog { flex: 1; }
   .ph-ctl { grid-template-columns: 1fr; }
+  .pp-ctl { flex-direction: column; align-items: stretch; gap: 12px; }
+  .pp-btns .btn { flex: 1; }
   .coach { flex-wrap: wrap; gap: 8px 10px; padding: 8px 10px; }
   .coach img { width: 64px; height: 64px; }
   .co-txt p { font-size: 1rem; }

@@ -4,7 +4,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const toBlob = (c, t = 'image/png', q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), t, q));
-const CATS = { Animali: '#FFB454', Mare: '#6CCBFF', Fantasia: '#D3A4FF', Natura: '#86DB8C', Cibo: '#FF9CB4', Veicoli: '#FFDA4A', Spazio: '#9AA8FF', Feste: '#FF8F80', Mandala: '#5FDCC4', 'Casa e giochi': '#F3B08C' };
+const CATS = { Animali: '#FFB454', Mare: '#6CCBFF', Fantasia: '#D3A4FF', Natura: '#86DB8C', Cibo: '#FF9CB4', Veicoli: '#FFDA4A', Spazio: '#9AA8FF', Feste: '#FF8F80', Mandala: '#5FDCC4', 'Casa e giochi': '#F3B08C', Personaggi: '#FFA6D5', 'Sport e musica': '#8CD3A0', Dinosauri: '#B6D94C' };
+const LEVELS = ['Facile', 'Medio', 'Difficile'], LV = { Facile: 'Facili', Medio: 'Medi', Difficile: 'Difficili' };
 const lessonById = Object.fromEntries(LESSONS.map(l => [l.id, l]));
 const byId = Object.fromEntries(TEMPLATES.map(t => [t.id, t]));
 const tplSrc = t => t.src ||= 'data:image/svg+xml,' + encodeURIComponent(t.svg);
@@ -28,7 +29,7 @@ async function db(store, op, arg) {
 const THEMES = ['#7A4DF3', '#D6338A', '#1877D2', '#0E8A62', '#D4461F', '#2B1B4D'];
 const EMOJI = ['🦊', '🐱', '🐶', '🐼', '🦄', '🐸', '🐙', '🦖', '🐰', '🐯', '🐨', '🐧', '🦋', '🐝', '👽', '🤖', '👻', '🧜', '🧚', '🦸', '🌈', '🍓', '🚀', '🎨'];
 let profile = { id: 'profile', name: '', motto: '', avatar: '🦊', theme: THEMES[0] };
-let drawings = [], page = 'home', cat = 'Tutti', query = '', mineTab = 'progress';
+let drawings = [], page = 'home', cat = 'Tutti', lvl = '', query = '', mineTab = 'progress';
 const prefs = Object.assign({ tool: 'pen', color: '#FF5A4E', size: {}, op: {}, inside: true, penOnly: false, stamp: '⭐' }, (() => { try { return JSON.parse(localStorage.scaraboPrefs); } catch { return {}; } })());
 const savePrefs = () => { try { localStorage.scaraboPrefs = JSON.stringify(prefs); } catch {} };
 
@@ -51,8 +52,8 @@ const drawCard = d => `<div class="wrap"><button class="card" data-open="${esc(d
 
 function gridHTML() {
   const q = query.toLowerCase().trim();
-  const l = TEMPLATES.filter(t => (q || cat === 'Tutti' || t.cat === cat) && (!q || (t.name + ' ' + t.cat).toLowerCase().includes(q)));
-  return l.length ? l.map(t => `<button class="card" data-tpl="${t.id}" style="--c:${CATS[t.cat]}"><img src="${tplSrc(t)}" alt="" loading="lazy" decoding="async"><span>${esc(t.name)}</span></button>`).join('') : '<p>Nessun disegno con questo nome. Prova con “gatto” o “razzo”.</p>';
+  const l = TEMPLATES.filter(t => (q || cat === 'Tutti' || t.cat === cat) && (!lvl || t.level === lvl) && (!q || (t.name + ' ' + t.cat).toLowerCase().includes(q)));
+  return l.length ? l.map(t => `<button class="card" data-tpl="${t.id}" style="--c:${CATS[t.cat]}"><img src="${tplSrc(t)}" alt="" loading="lazy" decoding="async"><span>${esc(t.name)}</span></button>`).join('') : '<p>Nessun disegno trovato. Prova con un altro livello o un’altra categoria.</p>';
 }
 function render() {
   document.documentElement.style.setProperty('--p', profile.theme);
@@ -67,9 +68,10 @@ function render() {
     <div class="row"><h2>${TEMPLATES.length} disegni da colorare</h2></div>
     <input class="search" id="q" type="search" placeholder="Cerca: unicorno, pizza, razzo…" aria-label="Cerca un disegno" value="${esc(query)}">
     <div class="chips">${['Tutti', ...Object.keys(CATS)].map(c => `<button data-cat="${c}" aria-pressed="${c === cat}" style="--c:${CATS[c] || '#FFC928'}">${c}</button>`).join('')}</div>
+    <div class="chips lvl">${['', ...LEVELS].map(c => `<button data-lvl="${c}" aria-pressed="${c === lvl}">${LV[c] || 'Ogni livello'}</button>`).join('')}</div>
     <div class="grid" id="grid">${gridHTML()}</div>`;
   } else if (page === 'learn') {
-    v.innerHTML = `<div class="row"><h1>Allenati a disegnare</h1></div><p>Scegli un disegno: ti dico cosa fare sul foglio, un passo alla volta.</p><div class="grid">${LESSONS.map(l => `<button class="card" data-lesson="${l.id}" style="--c:${l.color}"><img src="${lessonSVG(l, l.steps.length)}" alt=""><span>${l.name}</span><span class="lv">${l.level}, ${l.steps.length} passi</span></button>`).join('')}</div>`;
+    v.innerHTML = `<div class="row"><h1>Allenati a disegnare</h1></div><p>Scegli un disegno: ti dico cosa fare sul foglio, un passo alla volta. Puoi disegnare qui o su un foglio vero.</p>${LEVELS.map(k => `<div class="row"><h2>${{ Facile: 'Facili', Medio: 'Medie', Difficile: 'Difficili, con ombre e sfumature' }[k]}</h2></div><div class="grid">${LESSONS.filter(l => l.level === k).map(l => `<button class="card" data-lesson="${l.id}" style="--c:${l.color}"><img src="${lessonSVG(l, l.steps.length)}" alt="" loading="lazy"><span>${l.name}</span><span class="lv">${l.steps.length} passi</span></button>`).join('')}</div>`).join('')}`;
   } else if (page === 'mine') {
     const l = mineTab === 'done' ? done : prog;
     v.innerHTML = `<div class="row"><h1>I miei disegni</h1></div><div class="seg"><button data-mine="progress" aria-pressed="${mineTab === 'progress'}">In corso (${prog.length})</button><button data-mine="done" aria-pressed="${mineTab === 'done'}">Finiti (${done.length})</button></div><br>
@@ -135,9 +137,29 @@ function goStep(k) {
   if (drawings.includes(doc.rec)) { doc.dirty = true; save(); }
   drawCoach();
 }
+// lezione su carta: solo i passaggi, senza strumenti
+let paper = null, wake = null;
+function drawPaper() {
+  const { l, n } = paper, end = n >= l.steps.length;
+  $('#ppTitle').textContent = l.name; $('#ppNum').textContent = end ? 'Finito!' : `Passo ${n + 1} di ${l.steps.length}`;
+  $('#ppImg').src = lessonSVG(l, n); $('#ppBar').style.width = n / l.steps.length * 100 + '%';
+  $('#ppText').textContent = end ? 'Bravissimo lavoro! Se vuoi, fotografa il tuo disegno e coloralo nell’app.' : l.steps[n][0];
+  $('#ppPrev').disabled = !n; $('#ppPrev').style.opacity = n ? 1 : .4;
+  $('#ppNext').textContent = end ? 'Fotografa' : n === l.steps.length - 1 ? 'Ho finito' : 'Avanti';
+}
+async function openPaper(l) {
+  paper = { l, n: 0 }; $('#onpaper').hidden = false; document.body.style.overflow = 'hidden'; history.pushState({ ed: 1 }, ''); drawPaper();
+  try { wake = await navigator.wakeLock.request('screen'); if (!paper) wake.release(); } catch {} // lo schermo resta acceso mentre disegni
+}
+function closePaper() { paper = null; window.speechSynthesis?.cancel(); wake?.release?.().catch(() => {}); wake = null; $('#onpaper').hidden = true; document.body.style.overflow = ''; }
+async function startLesson(l) {
+  const a = await ask({ title: l.name, text: 'Dove vuoi disegnare?', buttons: [['app', 'Qui sull’app'], ['paper', 'Sul mio foglio'], ['', 'Annulla', 'alt']] });
+  if (a === 'app') openEditor(newRec({ title: l.name, kind: 'lesson', lesson: l.id, step: 0, w: 1400, h: 1400 }));
+  if (a === 'paper') openPaper(l);
+}
 function say() {
   if (!window.speechSynthesis) { toast('Questo browser non sa leggere ad alta voce'); return; }
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance($('#coText').textContent); u.lang = 'it-IT'; u.rate = .95; speechSynthesis.speak(u);
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance($(paper ? '#ppText' : '#coText').textContent); u.lang = 'it-IT'; u.rate = .95; speechSynthesis.speak(u);
 }
 function drawTop() {
   $('#edTitle').textContent = doc.rec.title;
@@ -219,7 +241,7 @@ async function closeEditor() {
   for (const c of [d.paint, d.live, d.base, d.lines]) if (c) c.width = c.height = 0;
   render();
 }
-addEventListener('popstate', () => { if (!$('#photo').hidden) closePhoto(); else closeEditor(); });
+addEventListener('popstate', () => { if (paper) closePaper(); else if (!$('#photo').hidden) closePhoto(); else closeEditor(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (st) endStroke(); save(); } });
 addEventListener('pagehide', () => save());
 
@@ -510,7 +532,8 @@ function phDraw() {
 }
 async function openPhoto(file) {
   try { ph = { img: await blobImg(file), style: 'outline' }; } catch { toast('Non riesco a leggere questa immagine'); return; }
-  $('#photo').hidden = false; document.body.style.overflow = 'hidden'; history.pushState({ ed: 1 }, ''); phDraw();
+  if (paper) closePaper(); else history.pushState({ ed: 1 }, '');
+  $('#photo').hidden = false; document.body.style.overflow = 'hidden'; phDraw();
 }
 function closePhoto() { ph = null; $('#photo').hidden = true; document.body.style.overflow = ''; }
 async function photoOk() {
@@ -576,6 +599,9 @@ const ACT = {
   photo: () => openFile('#filePhoto'), avatar: () => openFile('#fileAvatar'), restore: () => openFile('#fileBackup'), backup,
   'avatar-draw'() { page = 'mine'; mineTab = sorted('done').length ? 'done' : 'progress'; render(); scrollTo(0, 0); toast('Tocca ••• su un disegno e scegli “Usa come foto profilo”'); },
   close: () => history.back(), 'ph-close': () => history.back(), 'ph-ok': photoOk, undo, redo, fit, finish, menu: edMenu, rename: () => rename(doc.rec),
+  'pp-close': () => history.back(), 'pp-say': say,
+  'pp-prev'() { window.speechSynthesis?.cancel(); if (paper.n) { paper.n--; drawPaper(); } },
+  'pp-next'() { window.speechSynthesis?.cancel(); if (paper.n < paper.l.steps.length) { paper.n++; drawPaper(); } else openFile('#filePhoto'); },
   'co-prev': () => goStep(-1), 'co-next': () => goStep(1), 'co-say': say,
   'co-guide'() { prefs.guide = prefs.guide === false; savePrefs(); drawCoach(); toast(prefs.guide ? 'Segui le linee tratteggiate' : 'Aiuto nascosto: prova da solo!'); },
   inside() { prefs.inside = !prefs.inside; savePrefs(); drawTools(); toast(prefs.inside ? 'Il colore resta nei bordi' : 'Colori ovunque'); },
@@ -587,10 +613,11 @@ document.addEventListener('click', e => {
   if (d.go) { page = d.go; render(); scrollTo(0, 0); }
   else if (d.act) ACT[d.act]();
   else if (d.tpl) { const t = byId[d.tpl]; openEditor(newRec({ title: t.name, tpl: t.id, kind: 'tpl', w: 1400, h: 1400 })); }
-  else if (d.lesson) { const l = lessonById[d.lesson]; openEditor(newRec({ title: l.name, kind: 'lesson', lesson: l.id, step: 0, w: 1400, h: 1400 })); }
+  else if (d.lesson) startLesson(lessonById[d.lesson]);
+  else if ('lvl' in d) { lvl = d.lvl; document.querySelectorAll('.lvl button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#grid').innerHTML = gridHTML(); }
   else if (d.open) openEditor(drawings.find(x => x.id === d.open));
   else if (d.more) moreMenu(drawings.find(x => x.id === d.more));
-  else if (d.cat) { cat = d.cat; query = ''; $('#q').value = ''; document.querySelectorAll('.chips button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#grid').innerHTML = gridHTML(); }
+  else if (d.cat) { cat = d.cat; query = ''; $('#q').value = ''; document.querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#grid').innerHTML = gridHTML(); }
   else if (d.mine) { mineTab = d.mine; render(); }
   else if (d.emo) { setProfile({ avatar: d.emo }); render(); scrollTo(0, 0); }
   else if (d.theme) { const y = scrollY; setProfile({ theme: d.theme }); render(); scrollTo(0, y); }

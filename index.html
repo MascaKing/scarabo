@@ -59,6 +59,20 @@
   </footer>
 </section>
 
+<section id="onpaper" hidden aria-label="Lezione sul tuo foglio">
+  <header class="ed-top">
+    <button class="ib" data-act="pp-close" aria-label="Esci dalla lezione"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="ed-title"><span id="ppTitle"></span><small id="ppNum"></small></div>
+    <button class="done" data-act="pp-say">Ascolta</button>
+  </header>
+  <div class="pp-bar" aria-hidden="true"><i id="ppBar"></i></div>
+  <div class="ph-stage"><img id="ppImg" alt="Passo da copiare sul foglio"></div>
+  <div class="pp-ctl">
+    <p id="ppText" aria-live="polite"></p>
+    <div class="pp-btns"><button class="btn alt" data-act="pp-prev" id="ppPrev">Indietro</button><button class="btn" data-act="pp-next" id="ppNext">Avanti</button></div>
+  </div>
+</section>
+
 <section id="photo" hidden aria-label="Da foto a disegno">
   <header class="ed-top">
     <button class="ib" data-act="ph-close" aria-label="Annulla"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
