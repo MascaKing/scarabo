@@ -62,7 +62,7 @@ function render() {
   const v = $('#view'), prog = sorted('progress'), done = sorted('done');
   if (page === 'home') {
     const cr = ['#FF5A4E', '#FF9A3D', '#FFC928', '#22C08A', '#2FA8F5', '#B58CFF', '#FF6FB5', '#FFFFFF', '#8CE05F', '#FF7B54', '#4FD8E8', '#FFE27A'];
-    v.innerHTML = `<header class="hero"><div class="hero-top"><button class="avatar" data-go="me" aria-label="Apri il profilo">${avatarHTML()}</button><div><h1>Ciao${profile.name ? ' ' + esc(profile.name) : ''}!</h1><p>${esc(profile.motto || 'Cosa coloriamo oggi?')}</p></div></div><div class="crayons" aria-hidden="true">${[...cr, ...cr].map((c, i) => `<i style="--c:${c};--h:${[72, 92, 60, 84, 100, 66, 88, 74, 96, 62, 86, 70, 90][i % 13]}px"></i>`).join('')}</div></header>
+    v.innerHTML = `<header class="hero"><div class="hero-top"><button class="avatar" data-go="me" aria-label="Apri il profilo">${avatarHTML()}</button><div><h1>Ciao${profile.name ? ' ' + esc(profile.name) : ''}!</h1><p>${esc(profile.motto || 'Cosa coloriamo oggi?')}</p></div><button class="purse" data-act="purse" aria-label="Hai ${game.coins} monete: vai alle casse">${coinHTML(game.coins)}</button></div><div class="crayons" aria-hidden="true">${[...cr, ...cr].map((c, i) => `<i style="--c:${c};--h:${[72, 92, 60, 84, 100, 66, 88, 74, 96, 62, 86, 70, 90][i % 13]}px"></i>`).join('')}</div></header>
     ${todayHTML()}
     <div class="starts"><button class="start a" data-act="blank"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M12 10v7M8.500 13.500h7"/></svg><span>Foglio bianco<small>Disegna quello che vuoi</small></span></button><button class="start b" data-act="photo"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.500" r="3.500"/></svg><span>Da una foto<small>Diventa un disegno in bianco e nero</small></span></button></div>
     ${prog.length ? `<div class="row"><h2>Continua a colorare</h2><button class="link" data-go="mine">Vedi tutti</button></div><div class="strip">${prog.slice(0, 8).map(drawCard).join('')}</div>` : ''}
@@ -83,8 +83,9 @@ function render() {
     v.innerHTML = `<div class="row"><h1>Il tuo profilo</h1></div>
     <div class="panel"><div class="me-top"><div class="avatar">${avatarHTML()}</div><div class="acts"><button class="btn" data-act="avatar">Carica una foto</button>${drawings.length ? '<button class="btn alt" data-act="avatar-draw">Usa un mio disegno</button>' : ''}</div></div>
     <div class="stats"><div style="background:var(--mint)"><b>${done.length}</b>finiti</div><div style="background:var(--sun)"><b>${prog.length}</b>in corso</div><div style="background:var(--pink)"><b>${drawings.filter(d => d.kind === 'photo').length}</b>da foto</div></div></div>
-    <div class="panel"><label class="field">Nome<input id="pName" maxlength="24" autocomplete="off" value="${esc(profile.name)}" placeholder="Come ti chiami?"></label><label class="field">Il tuo motto<input id="pMotto" maxlength="60" autocomplete="off" value="${esc(profile.motto)}" placeholder="Cosa coloriamo oggi?"></label></div>
+    <div class="panel"><label class="field">Nome<input id="pName" maxlength="24" autocomplete="off" value="${esc(profile.name)}" placeholder="Come ti chiami?"></label><label class="field">La tua bio<input id="pMotto" maxlength="60" autocomplete="off" value="${esc(profile.motto)}" placeholder="Cosa coloriamo oggi?"></label></div>
     <div class="panel"><h2>Oppure scegli un personaggio</h2><div class="emo">${EMOJI.map(e => `<button data-emo="${e}" aria-label="Usa ${e} come profilo">${e}</button>`).join('')}</div><p></p><div class="acts"><button class="btn alt" data-act="bag-pics">Foto profilo speciali</button></div></div>
+    <div class="panel"><h2>Come funziona l’app</h2><div class="acts"><button class="btn alt" data-act="intro">Rivedi l’introduzione</button></div></div>
     <div class="panel"><h2>Colore dell’app</h2><div class="themes">${THEMES.map((c, i) => `<button data-theme="${c}" style="--c:${c}" aria-label="Colore ${i + 1}" aria-pressed="${c === profile.theme}"></button>`).join('')}</div></div>
     <div class="panel"><h2>Copia di sicurezza</h2><p>Foto e disegni restano solo su questo dispositivo: nessuno li vede. Salva una copia per non perderli o per spostarli su un altro dispositivo.</p><div class="acts"><button class="btn" data-act="backup">Salva una copia</button><button class="btn alt" data-act="restore">Ripristina una copia</button></div></div>`;
   }
@@ -93,10 +94,10 @@ async function setProfile(o) { Object.assign(profile, o); try { await db('meta',
 
 
 /* ---------- streak, premi, avventure, personaggio ---------- */
-let game = { id: 'gioco', days: [], best: 0, adv: 0, advDay: '', seen: [], votes: {}, pen: true, help: true, buddy: { name: 'Matì', skin: 'sole', hat: 'basco', eyes: 'no', acc: 'no', bg: 'prato' } }, bagTab = 'skin', newDay = false, advWon = '';
+let game = { id: 'gioco', days: [], best: 0, adv: 0, advDay: '', seen: [], votes: {}, coins: 50, own: [], paid: { day: '', got: {} }, pen: true, help: true, buddy: { name: 'Matì', skin: 'sole', hat: 'basco', eyes: 'no', acc: 'no', bg: 'prato' } }, bagTab = 'skin', newDay = false, advWon = '';
 const saveGame = () => db('meta', 'put', game).catch(() => toast('Non riesco a salvare i premi'));
-const unlocked = i => (!i.day || game.best >= i.day) && (!i.adv || game.adv >= i.adv);
-const howTo = i => i.day ? `Streak ${i.day} ${i.day > 1 ? 'giorni' : 'giorno'}` : `Avventura ${i.adv}`;
+const unlocked = i => (!i.day || game.best >= i.day) && (!i.adv || game.adv >= i.adv) && (!i.box || game.own.includes(i.slot + ':' + i.id));
+const howTo = i => i.day ? `Streak ${i.day} ${i.day > 1 ? 'giorni' : 'giorno'}` : i.box ? 'Nelle casse' : `Avventura ${i.adv}`;
 const giorni = n => n === 1 ? '1 giorno' : n + ' giorni';
 const adventure = () => ADVENTURES[dayNum(dayKey()) % ADVENTURES.length];
 const advOpen = () => game.advDay !== dayKey();
@@ -109,11 +110,69 @@ const prizeSrc = i => i.slot === 'pic' ? i.src : i.slot === 'tpl' ? tplSrc(byId[
 function equip(i) {
   if (i.slot === 'pic') setProfile({ avatar: i.src }); else if (i.slot !== 'tpl') { game.buddy[i.slot] = i.id; saveGame(); }
 }
+/* ---------- monete e casse ---------- */
+const keyOf = i => i.slot + ':' + i.id;
+const coinHTML = n => `<span class="coin"><img src="${COIN}" alt="monete">${n}</span>`;
+const PAY = { tpl: { Facile: 30, Medio: 45, Difficile: 60 }, lesson: { Facile: 40, Medio: 60, Difficile: 80 } }; // monete con il 100%
+let payDay = null; // riepilogo da mostrare quando torni alle pagine
+function earn(key, amount) { // ogni disegno paga una volta al giorno; se migliori, prendi la differenza
+  if (game.paid.day !== dayKey()) game.paid = { day: dayKey(), got: {} };
+  const had = game.paid.got[key] || 0, add = Math.max(0, Math.round(amount) - had);
+  if (add) { game.paid.got[key] = had + add; game.coins += add; saveGame(); }
+  return add;
+}
+function colored(d) { // quanta parte del foglio ha colore, senza contare le linee nere
+  const N = 220, c = mk(N, N), x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high'; x.drawImage(d.paint, 0, 0, N, N);
+  const p = x.getImageData(0, 0, N, N).data; let on = 0, tot = 0;
+  for (let y = 0; y < N; y++) for (let z = 0; z < N; z++) {
+    if (d.lineA && d.lineA[((y + .5) * d.H / N | 0) * d.W + ((z + .5) * d.W / N | 0)] > 110) continue;
+    tot++; if (p[(y * N + z) * 4 + 3] > 40) on++;
+  }
+  const v = on / Math.max(1, tot) * 100; return on ? clamp(Math.round(v > 97 ? 100 : v), 1, 100) : 0;
+}
+async function lessonVote(d) { // stesso voto della foto, ma sul disegno fatto nell'app
+  const c = mk(1000, 1000), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1000); x.drawImage(d.paint, 50, 50, 900, 900);
+  try { const r = await checkDrawing(c, lessonById[d.rec.lesson]); return r.ok ? r.total : 0; } catch (e) { console.error(e); return 0; }
+}
+async function stepVote(d) { const v = await lessonVote(d); if (doc === d && v) { d.vote = Math.max(d.vote || 0, v); $('#coNum').textContent = `Hai finito tutti i passi! Voto: ${v}%`; } }
+async function payFor(d) {
+  const r = d.rec, l = lessonById[r.lesson];
+  if (l) {
+    const v = Math.max(d.vote || 0, await lessonVote(d));
+    if (v > (game.votes[l.id] || 0)) { game.votes[l.id] = v; saveGame(); }
+    payDay = { pct: v, what: v ? 'Somiglianza con il modello' : 'Non riconosco ancora il disegno: segui i passi e riprova', add: v ? earn('l:' + l.id, v / 100 * PAY.lesson[l.level]) : 0 };
+  } else {
+    const p = colored(d); payDay = { pct: p, what: p ? 'Disegno colorato' : 'Non hai ancora messo colore', add: p ? earn(r.tpl ? 't:' + r.tpl : r.kind, p / 100 * PAY.tpl[byId[r.tpl]?.level || 'Facile']) : 0 };
+  }
+}
+const chestLeft = () => ITEMS.filter(i => i.box && !unlocked(i));
+function boxesHTML() {
+  const left = chestLeft();
+  return `<div class="panel"><div class="b-head"><h2>Casse</h2>${coinHTML(game.coins)}</div><p>${left.length ? `Dentro c’è sempre qualcosa che non hai. Te ne mancano ${left.length}.` : 'Hai trovato tutto quello che c’era nelle casse!'}</p><div class="boxes">${BOXES.map(b => `<div><img src="${boxSrc(b)}" alt=""><b>${b.name}</b><small>${Object.entries(b.odds).filter(o => o[1]).map(o => `${RARE[o[0]][0]} ${o[1]}%`).join('<br>')}</small><button class="btn" data-box="${b.id}"${left.length && game.coins >= b.cost ? '' : ' disabled'} aria-label="Apri ${b.name} per ${b.cost} monete">${coinHTML(b.cost)}</button></div>`).join('')}</div>
+  <p class="b-how">Le monete si guadagnano disegnando: nelle lezioni conta il voto, nei disegni quanta parte hai colorato. Più è difficile, più monete.</p></div>`;
+}
+async function openBox(b) {
+  const left = chestLeft(); if (!left.length || game.coins < b.cost || $('#dlg').open) return;
+  const i = pickItem(b, left); game.coins -= b.cost; game.own.push(keyOf(i)); saveGame(); // prima salva, poi l'animazione
+  const y = scrollY; render(); scrollTo(0, y);
+  if (!calm()) setTimeout(() => { if ($('#dlg').open) party(); }, 1500);
+  const again = chestLeft().length && game.coins >= b.cost;
+  const a = await ask({ title: b.name, html: `<div class="open" style="--c:${RARE[i.box][1]}"><img class="o1" src="${boxSrc(b)}" alt=""><img class="o2" src="${boxSrc(b, true)}" alt=""><img class="o3" src="${prizeSrc(i)}" alt=""></div><div class="o4"><b style="background:${RARE[i.box][1]}">${RARE[i.box][0]}</b><strong>${KIND[i.slot]}: ${esc(i.name)}</strong></div>`, buttons: [['use', 'Usalo subito'], ...(again ? [['again', `Apri un’altra (${b.cost} monete)`, 'alt']] : []), ['', 'Chiudi', 'alt']] });
+  if (a === 'use') { equip(i); bagTab = i.slot; render(); scrollTo(0, 0); }
+  if (a === 'again') openBox(b);
+}
 let rewarding = false;
 async function checkRewards() { // quando torni alle pagine: niente finestre mentre disegni
-  if (rewarding || doc || paper || !$('#photo').hidden || $('#dlg').open) return;
+  if (rewarding || intro || doc || paper || !$('#photo').hidden || $('#dlg').open) return;
   rewarding = true;
   try {
+    if (payDay) {
+      const p = payDay; payDay = null;
+      const a = await ask({ title: p.pct >= 80 ? 'Che capolavoro!' : p.pct ? 'Bel lavoro!' : 'Disegno salvato', html: `<div class="pay"><b class="p-n">${p.pct}%</b><i><u style="--w:${p.pct}%;--d:.1s;--c:${p.pct >= 80 ? '#22C08A' : p.pct >= 50 ? '#FFC928' : '#FF6FB5'}"></u></i><span>${p.what}</span>${p.add ? `<strong>+${coinHTML(p.add)}</strong>` : ''}</div>`, text: p.add ? `Ora hai ${game.coins} monete.` : p.pct ? 'Per oggi hai già preso le monete di questo disegno. Se migliori la percentuale ne prendi altre.' : '', buttons: [['', 'Continua'], ...(chestLeft().length && game.coins >= BOXES[0].cost ? [['box', 'Vai alle casse', 'alt']] : [])] });
+      if (a === 'box') { page = 'bag'; }
+      render(); if (a === 'box') $('.boxes').scrollIntoView({ block: 'center' });
+    }
     const key = i => i.slot + ':' + i.id, fresh = [...PRIZES, ...ITEMS.filter(i => i.adv)].filter(i => unlocked(i) && !game.seen.includes(key(i)));
     if (newDay) { newDay = false; toast(`🔥 Streak: ${giorni(streakOf(game.days))}!`); }
     const won = advWon; advWon = '';
@@ -141,10 +200,11 @@ function bagHTML() {
   const b = game.buddy, tabs = { ...SLOTS, pic: 'Foto profilo', tpl: 'Disegni' };
   const list = bagTab === 'pic' ? [{ slot: 'pic', id: 'io', name: 'Il mio personaggio' }, ...PICS] : bagTab === 'tpl' ? PRIZES.filter(i => i.slot === 'tpl') : ITEMS.filter(i => i.slot === bagTab);
   const on = i => i.slot === 'pic' ? profile.avatar === i.src : i.slot !== 'tpl' && b[i.slot] === i.id;
-  return `<div class="row"><h1>Inventario</h1></div>
+  return `<div class="row"><h1>Inventario</h1>${coinHTML(game.coins)}</div>
   <div class="bag"><div class="scene" style="background-image:url('${sceneSrc(b.bg)}')"><img src="${buddySrc(b)}" alt="Il tuo personaggio"><label><span>Nome</span><input id="bName" maxlength="14" autocomplete="off" value="${esc(b.name)}"></label></div>
   <div class="bag-r"><div class="chips">${Object.entries(tabs).map(([k, n]) => `<button data-bag="${k}" aria-pressed="${k === bagTab}" style="--c:var(--sun)">${n}</button>`).join('')}</div>
   <div class="items">${list.map(i => { const ok = unlocked(i); return `<button data-item="${i.slot}:${i.id}" class="${ok ? '' : 'lock'}" aria-pressed="${on(i)}"${ok ? '' : ' aria-label="' + esc(i.name) + ', bloccato: ' + howTo(i) + '"'}><img src="${i.id === 'io' ? picSrc() : prizeSrc(i)}" alt="" loading="lazy"><span>${esc(i.name)}</span>${ok ? '' : `<small>${howTo(i)}</small>`}</button>`; }).join('')}</div></div></div>
+  ${boxesHTML()}
   <div class="panel"><h2>Premi della streak</h2><p>Il tuo record è ${giorni(game.best)}. I premi vinti restano tuoi anche se salti un giorno.</p><div class="road">${PRIZES.map(i => `<div class="${unlocked(i) ? 'on' : ''}"><img src="${prizeSrc(i)}" alt="" loading="lazy"><b>${unlocked(i) ? 'Vinto' : giorni(i.day)}</b><span>${esc(i.name)}</span></div>`).join('')}</div></div>
   <div class="panel"><h2>Avventure completate: ${game.adv}</h2><p>Ogni giorno ce n’è una nuova. Ogni avventura sblocca un pezzo per il tuo personaggio${game.adv < 19 ? `: il prossimo è “${esc(ITEMS.find(i => i.adv === game.adv + 1).name)}”` : ', e li hai già tutti'}.</p></div>
   <div class="panel"><h2>Mentre disegni</h2><div class="acts"><button class="tog" data-act="g-pen" aria-pressed="${game.pen}">Matita che segue il tratto</button><button class="tog" data-act="g-help" aria-pressed="${game.help}">${esc(b.name)} ti dà consigli</button></div></div>`;
@@ -221,6 +281,7 @@ function goStep(k) {
   doc.rec.step = clamp((doc.rec.step | 0) + k, 0, l.steps.length); window.speechSynthesis?.cancel();
   if (drawings.includes(doc.rec)) { doc.dirty = true; save(); }
   drawCoach();
+  if (k > 0 && doc.rec.step === l.steps.length) stepVote(doc);
 }
 // lezione su carta: solo i passaggi, senza strumenti
 let paper = null, wake = null;
@@ -280,13 +341,14 @@ async function checkPhoto(file) {
     return;
   }
   lessonDone();
+  const won = earn('l:' + job.l.id, r.total / 100 * PAY.lesson[job.l.level]);
   const old = game.votes[job.l.id] || 0; if (r.total > old) { game.votes[job.l.id] = r.total; saveGame(); }
   const notes = voteNotes(r, job.l), good = r.steps.filter(s => s.kind === 'ok' && !r.shades.some(x => x.k === s.k && x.kind !== 'ok')).map(s => s.k + 1);
   const col = r.total >= 80 ? '#22C08A' : r.total >= 55 ? '#FFC928' : '#FF6FB5', C = 2 * Math.PI * 86;
   v.innerHTML = `<div class="v-top">
     <div class="v-ring" style="--c:${col}"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86"/><circle id="vArc" cx="100" cy="100" r="86" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg><b><span id="vNum">0</span><small>%</small></b></div>
     <img class="v-buddy" src="${buddySrc(game.buddy, r.total >= 65 ? 'wow' : 'ok')}" alt="">
-    <h2 id="vWord">${voteWord(r.total)}</h2><p>${r.total > old && old ? `Nuovo record! Prima era ${old}%.` : old > r.total ? `Il tuo record è ${old}%.` : 'È il tuo primo voto in questa lezione.'}</p></div>
+    <h2 id="vWord">${voteWord(r.total)}</h2><p>${r.total > old && old ? `Nuovo record! Prima era ${old}%.` : old > r.total ? `Il tuo record è ${old}%.` : 'È il tuo primo voto in questa lezione.'}</p>${won ? `<strong class="v-coin">+${coinHTML(won)}</strong>` : '<p>Le monete di oggi per questo voto le hai già prese.</p>'}</div>
     <div class="panel v-bars">${r.parts.map((p, i) => `<div><span>${p.name}</span><b>${p.v}%</b><i><u style="--w:${p.v}%;--d:${.5 + i * .25}s;--c:${p.v >= 80 ? '#22C08A' : p.v >= 55 ? '#FFC928' : '#FF6FB5'}"></u></i></div>`).join('')}</div>
     <div class="panel v-map"><h2>Il tuo disegno sul modello</h2><div id="vMap"></div><p><span class="g"></span>qui combacia <span class="r"></span>qui da rivedere</p></div>
     <div class="panel"><h2>${notes.length ? 'Dove migliorare' : 'Niente da correggere'}</h2>${notes.length ? `<ul class="v-notes">${notes.slice(0, 6).map(n => `<li>${n[1] == null ? `<img src="${lessonSVG(job.l, job.l.steps.length)}" alt="">` : `<img src="${lessonSVG(job.l, n[1])}" alt="">`}<div><b>${n[2]}</b><p>${n[3]}</p>${n[1] == null ? '' : `<small>${esc(job.l.steps[n[1]][0])}</small>`}</div></li>`).join('')}</ul>` : '<p>Ogni parte è al suo posto. Prova una lezione più difficile!</p>'}
@@ -376,7 +438,7 @@ function save() {
       d.rec.updated = Date.now();
       await db('drawings', 'put', d.rec);
       if (!drawings.includes(d.rec)) { drawings = drawings.filter(x => x.id !== d.rec.id); drawings.push(d.rec); }
-      if (doc === d) state('Salvato');
+      if (doc === d) state(d.rec.lesson ? 'Salvato' : `Colorato ${colored(d)}%`);
     } catch (e) { console.error(e); d.dirty = true; if (doc === d) state('Non salvato'); toast('Salvataggio non riuscito: forse lo spazio è finito'); }
   });
   return saving;
@@ -703,9 +765,12 @@ function party() {
 }
 async function finish() {
   if (doc.rec.status === 'done') { doc.rec.status = 'progress'; doc.dirty = true; await save(); drawTop(); toast('Di nuovo in corso: continua pure!'); return; }
+  const d = doc; if (d.paying) return; d.paying = true;
+  if (d.undo.length || drawings.includes(d.rec)) await payFor(d);
+  if (doc !== d) return;
   doc.rec.status = 'done'; doc.dirty = true; mineTab = 'done'; page = 'mine';
   if (doc.undo.length || drawings.includes(doc.rec)) { markDay(); advCheck(doc.rec); }
-  party(); toast('Che capolavoro!'); history.back();
+  party(); history.back();
 }
 async function rename(rec) {
   const t = await ask({ title: 'Come si chiama?', input: rec.title, buttons: [['ok', 'Salva'], ['', 'Annulla', 'alt']] });
@@ -749,6 +814,7 @@ async function restore(file) {
     if (g && Array.isArray(g.days)) {
       game.days = [...new Set([...game.days, ...g.days.filter(d => /^\d{4}-\d\d-\d\d$/.test(d))])]; game.best = Math.max(game.best, longest(game.days)); game.adv = Math.max(game.adv, clamp(g.adv | 0, 0, 9999));
       for (const k in g.votes || {}) if (lessonById[k]) game.votes[k] = Math.max(game.votes[k] || 0, clamp(g.votes[k] | 0, 0, 100));
+      if (Array.isArray(g.own)) game.own = [...new Set([...game.own, ...g.own.filter(k => ITEMS.some(i => i.box && keyOf(i) === k))])]; game.coins = Math.max(game.coins, clamp(g.coins | 0, 0, 1e6));
       if (Array.isArray(g.seen)) game.seen = [...new Set([...game.seen, ...g.seen.map(String)])];
       if (g.buddy) { for (const k in SLOTS) { const i = itemOf(k, g.buddy[k]); if (unlocked(i)) game.buddy[k] = i.id; } game.buddy.name = String(g.buddy.name || 'Matì').slice(0, 14); }
       await saveGame(); later();
@@ -767,7 +833,7 @@ const ACT = {
   'pp-next'() { window.speechSynthesis?.cancel(); if (paper.n < paper.l.steps.length) { paper.n++; drawPaper(); } else openFile('#fileCheck'); },
   'pp-skip'() { lessonDone(); toast('Lezione completata, bravo!'); history.back(); },
   'vote-photo': () => openFile('#fileCheck'), 'vote-skip': () => ACT['pp-skip'](), 'vote-color': () => openPhoto(paper.file),
-  helper: tip, 'bag-pics'() { page = 'bag'; bagTab = 'pic'; render(); scrollTo(0, 0); },
+  intro: openIntro, helper: tip, purse() { page = 'bag'; render(); $('.boxes').scrollIntoView({ block: 'center' }); }, 'bag-pics'() { page = 'bag'; bagTab = 'pic'; render(); scrollTo(0, 0); },
   'g-pen'() { game.pen = !game.pen; saveGame(); const y = scrollY; render(); scrollTo(0, y); }, 'g-help'() { game.help = !game.help; saveGame(); const y = scrollY; render(); scrollTo(0, y); },
   'adv-go'() { const t = adventure().to; if (t.act) return ACT[t.act](); if (t.go) { page = t.go; render(); scrollTo(0, 0); return; } cat = t.cat; query = ''; lvl = ''; render(); $('#q').scrollIntoView({ block: 'start' }); },
   'co-prev': () => goStep(-1), 'co-next': () => goStep(1), 'co-say': say,
@@ -784,11 +850,12 @@ document.addEventListener('click', e => {
   else if (d.bag) { bagTab = d.bag; const y = scrollY, x = b.parentNode.scrollLeft; render(); scrollTo(0, y); $('.bag .chips').scrollLeft = x; }
   else if (d.item) {
     const [slot, id] = d.item.split(':'), i = id === 'io' ? { slot, id, src: picSrc() } : slot === 'pic' ? PICS.find(p => p.id === id) : slot === 'tpl' ? { slot, id, day: byId[id].day } : itemOf(slot, id);
-    if (!unlocked(i)) { toast(i.day ? `Si sblocca con una streak di ${giorni(i.day)}` : `Si sblocca con ${i.adv === 1 ? 'la prima avventura' : i.adv + ' avventure'}`); return; }
+    if (!unlocked(i)) { if (i.box) { toast('Si trova nelle casse'); $('.boxes').scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }); return; } toast(i.day ? `Si sblocca con una streak di ${giorni(i.day)}` : `Si sblocca con ${i.adv === 1 ? 'la prima avventura' : i.adv + ' avventure'}`); return; }
     if (slot === 'tpl') { openTpl(byId[id]); return; }
     equip(i); if (slot === 'pic') toast('Foto profilo cambiata');
     const y = scrollY, x = $('.bag .chips').scrollLeft; render(); scrollTo(0, y); $('.bag .chips').scrollLeft = x;
   }
+  else if (d.box) openBox(BOXES.find(x => x.id === d.box));
   else if (d.lesson) startLesson(lessonById[d.lesson]);
   else if ('lvl' in d) { lvl = d.lvl; document.querySelectorAll('.lvl button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#grid').innerHTML = gridHTML(); }
   else if (d.open) openEditor(drawings.find(x => x.id === d.open));
@@ -831,7 +898,8 @@ document.addEventListener('change', async e => {
     else { game.days = [...new Set(drawings.flatMap(d => [dayKey(d.created), dayKey(d.updated)]))]; game.best = longest(game.days); if (game.best) saveGame(); } // conta anche i giorni già disegnati
   }
   catch (e) { console.error(e); toast('Questo browser non permette di salvare i disegni'); }
-  render(); later();
+  render();
+  if (!game.intro && !profile.name && !drawings.length) openIntro(); else later(); // solo la prima volta
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();
