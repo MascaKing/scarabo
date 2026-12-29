@@ -214,8 +214,22 @@ const checkDrawing = (() => {
     const slack = fit.cell * .5; // i punti sono radi: metà passo di tolleranza
     const dist = (x, y, a = -1) => { const q = apply(m, x, y); return (a < 0 ? look(fit.dU, W, H, q[0], q[1]) : Math.max(0, look(LU[bin(turn(m, x, y, a))], W, H, q[0], q[1]) - slack)) * unit; };
     const score = (P, dx, dy) => { let s = 0; for (const [x, y, a] of P) s += near(dist(x + dx, y + dy, a)); return s / P.length; };
+    // misura morbida, per chi sta imparando: la parte può essere spostata, girata o di un'altra grandezza
+    const soft = d => clamp(1 - (d - 5) / 22);
+    const gentle = P => {
+      const Q = thin(P, 70), cx = Q.reduce((a, p) => a + p[0], 0) / Q.length, cy = Q.reduce((a, p) => a + p[1], 0) / Q.length; let top = 0;
+      for (const z of [1, .78, 1.25]) for (const r of [0, .22, -.22]) {
+        const c = Math.cos(r) * z, n = Math.sin(r) * z, T = Q.map(([x, y, a]) => [cx + (x - cx) * c - (y - cy) * n, cy + (x - cx) * n + (y - cy) * c, a < 0 ? a : (a + r + Math.PI) % Math.PI]);
+        for (let e = 0; e <= 48; e += 12) for (let i = 0; i < (e ? 8 : 1); i++) {
+          const dx = e * Math.cos(i * Math.PI / 4), dy = e * Math.sin(i * Math.PI / 4); let s = 0;
+          for (const [x, y, a] of T) s += soft(dist(x + dx, y + dy, a));
+          top = Math.max(top, s / T.length - e * .0025 - (z !== 1) * .03 - (r !== 0) * .03);
+        }
+      }
+      return top;
+    };
     const res = [];
-    let wSum = 0, sFound = 0, sPlace = 0;
+    let wSum = 0, sFound = 0, sPlace = 0, sSoft = 0;
     for (const s of steps) {
       if (!s.pts.length) continue;
       const an = angles(s.pts, 18), P = thin(s.pts.map((p, i) => [p[0], p[1], an[i]]), 260), chance = Math.min(.6, NUDGE.reduce((a, [x, y]) => a + score(P, x, y), 0) / NUDGE.length), fix = v => clamp((v - chance) / (1 - chance));
@@ -225,9 +239,10 @@ const checkDrawing = (() => {
         if (v > best.v) best = { v, dx, dy };
       }
       const a = fix(here), b = Math.max(a, fix(best.v)), w = Math.sqrt(s.pts.length) + 3;
+      const e = gentle(P); sSoft += w * e;
       wSum += w; sFound += w * b; sPlace += w * a;
       const far = Math.hypot(best.dx, best.dy);
-      res.push({ k: s.k, a, b, dx: best.dx, dy: best.dy, kind: b < .5 ? 'manca' : a < .72 && far >= 12 && b - a > .12 ? 'spostato' : a < .66 ? 'forma' : 'ok' });
+      res.push({ k: s.k, a, b, dx: best.dx, dy: best.dy, e, kind: b < .5 && e < .8 ? 'manca' : a < .72 && far >= 12 && b - a > .12 ? 'spostato' : a < .66 ? 'forma' : 'ok' });
     }
     // precisione e linee in più
     let err = 0, n = 0, extra = 0;
@@ -239,9 +254,10 @@ const checkDrawing = (() => {
     const extraK = extra / Math.max(1, n + extra), line = clamp(1.08 - (n ? err / n : 20) / 12) * clamp(1.1 - extraK * 1.2);
     const aspect = Math.max(0, Math.abs(fit.p[4]) - .07);
     // due disegni qualsiasi si somigliano sempre un po': quel "po'" non vale punti
-    const raw = sFound / wSum, found = clamp((raw - .36) / .56), place = clamp((sPlace / wSum - .28) / .62 - aspect * .9), prec = line * clamp(found * 1.6);
+    const raw = sFound / wSum, kind = sSoft / wSum, help = clamp((kind - .7) / .2) * clamp((raw - .3) / .25), hard = clamp((raw - .36) / .56);
+    // chi è alle prime armi prende punti anche se le parti sono storte: "help" è un minimo garantito
+    const found = Math.max(hard, .78 * help), place = Math.max(clamp((sPlace / wSum - .28) / .62 - aspect * .9), .55 * help), prec = Math.max(line * clamp(hard * 1.6), .5 * help);
     if (doubt && raw < .75) return { ok: false, why: 'vuoto', found: raw, line };
-    if (raw < .52) return { ok: false, why: 'diverso', found: raw, line };
 
     // --- ombre: quanto è più scuro del foglio, lontano dalle linee del modello
     let shade = null; const sres = [];
@@ -299,6 +315,6 @@ const checkDrawing = (() => {
     ox.putImageData(od, 0, 0);
     for (const s of steps) for (const [x, y] of s.pts) { ox.fillStyle = bad.has(s.k) && dist(x, y) > 9 ? 'rgb(255 60 60 / .85)' : 'rgb(20 180 120 / .5)'; ox.beginPath(); ox.arc(x * 2, y * 2, 4.5, 0, 7); ox.fill(); }
 
-    return { ok: true, total, parts: parts.map(p => ({ name: p[0], v: pct(p[1]) })), steps: res, shades: sres, extra: extraK, aspect: fit.p[4], overlay: o };
+    return { ok: true, total, parts: parts.map(p => ({ name: p[0], v: pct(p[1]) })), steps: res, shades: sres, raw, soft: kind, weak: raw < .45 || kind < .78, extra: extraK, aspect: fit.p[4], overlay: o };
   };
 })();
